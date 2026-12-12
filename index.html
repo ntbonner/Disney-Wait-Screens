@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Resort Wait Sign</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<!--
+  DIY Resort Wait Sign - single file, no dependencies, no build step.
+  Written in plain ES5 + prefixed CSS so it runs on very old Android WebViews
+  (Android 4.4 KitKat = Chromium 30/33). No fetch, Promise, CSS grid, CSS variables or Intl time zones.
+  Live data: ThemeParks.wiki (https://api.themeparks.wiki) - credit shown on screen as their terms require.
+
+  URL parameters (all optional):
+    parks=mk,epcot,hs,ak   which parks, in order        (default: all four)
+    rotate=25              seconds per park (10-300)    (default 25)
+    refresh=5              minutes between data pulls   (default 5, min 1)
+    sort=wait|name         sort order                   (default wait, longest first)
+    closed=1|0             show closed/down rides       (default 1)
+    nowait=0|1             also list open attractions with no posted wait (galleries, walk-throughs) (default 0)
+    meets=0|1              include character meet & greets that report a wait (default 0)
+    cols=2|3|4             columns (default: 3, or 2 for parks with 16 or fewer rides)
+    clock=12|24            clock style                  (default 12)
+    tz=eastern|central|mountain|pacific  clock + park-hours zone, US DST rules (default eastern)
+    title=Text             small label above park name
+    fx=1|0                 twinkling stars + fades; set 0 on slow players (default 1)
+    api=URL                alternate API base (e.g. a relay) (default https://api.themeparks.wiki/v1)
+    Remote control: Left/Right = previous/next park, OK/Enter/Space = pause/resume.
+-->
+<style>
+  *{-webkit-box-sizing:border-box;box-sizing:border-box;margin:0;padding:0}
+  html,body{width:100%;height:100%;background:#050818;overflow:hidden;cursor:none}
+  body{font-family:"Trebuchet MS","Segoe UI",Roboto,"Droid Sans","Helvetica Neue",Arial,sans-serif;color:#fff}
+  #stage{position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;
+    -webkit-transform-origin:0 0;transform-origin:0 0;
+    background:#0d1440;
+    background:-webkit-radial-gradient(50% 120%,ellipse cover,#2a1a5e 0%,#121a4a 45%,#070b24 100%);
+    background:radial-gradient(ellipse at 50% 120%,#2a1a5e 0%,#121a4a 45%,#070b24 100%)}
+  #stars{position:absolute;left:0;top:0;width:1920px;height:1080px}
+  .star{position:absolute;border-radius:50%;background:#fff;opacity:.5}
+  .fx .star{-webkit-animation:tw 4s ease-in-out infinite;animation:tw 4s ease-in-out infinite}
+  @-webkit-keyframes tw{0%{opacity:.15}50%{opacity:.9}100%{opacity:.15}}
+  @keyframes tw{0%{opacity:.15}50%{opacity:.9}100%{opacity:.15}}
+  #castle{position:absolute;left:0;bottom:40px;width:1920px;height:420px;opacity:.045}
+  #glow{position:absolute;left:0;top:0;width:1920px;height:260px;opacity:.28}
+
+  #hl{position:absolute;left:48px;top:20px;width:640px}
+  #label{font-size:24px;letter-spacing:5px;text-transform:uppercase;color:#ffd978;margin-bottom:2px;white-space:nowrap}
+  #pname{font-size:68px;font-weight:bold;line-height:1.05;letter-spacing:.5px;text-shadow:0 3px 18px rgba(0,0,0,.5);white-space:nowrap}
+  #pbar{display:inline-block;width:14px;height:56px;border-radius:7px;margin-right:20px;vertical-align:-6px}
+  #hm{position:absolute;left:640px;top:26px;width:640px;text-align:center}
+  #state{display:inline-block;font-size:22px;font-weight:bold;letter-spacing:2px;padding:3px 20px;border-radius:30px;text-transform:uppercase}
+  .st-open{background:#1fae5c;color:#04210f}
+  .st-pre{background:#ffd978;color:#3a2a00}
+  .st-closed{background:#5a5f80;color:#fff}
+  #hours{font-size:32px;margin-top:6px;font-weight:bold}
+  #chips{margin-top:4px;font-size:19px;color:#c9d2ff;white-space:nowrap}
+  #chips span{display:inline-block;margin:0 6px;padding:0 12px;border:1px solid rgba(255,255,255,.28);border-radius:20px;background:rgba(255,255,255,.07)}
+  #hr{position:absolute;right:48px;top:20px;width:600px;text-align:right}
+  #clock{font-size:84px;font-weight:300;line-height:1;letter-spacing:1px;text-shadow:0 3px 16px rgba(0,0,0,.5);white-space:nowrap}
+  #clock small{font-size:34px;margin-left:8px;color:#ffd978;font-weight:bold}
+  #date{font-size:28px;color:#c9d2ff;margin-top:4px;white-space:nowrap}
+
+  #strip{position:absolute;left:48px;top:156px;width:1824px;height:52px;line-height:50px;font-size:27px;color:#d6dcff;
+    border-top:2px solid rgba(255,255,255,.14);border-bottom:2px solid rgba(255,255,255,.14);white-space:nowrap;overflow:hidden}
+  #strip b{color:#fff}
+  #strip .sep{margin:0 22px;opacity:.4}
+  #strip .dn{color:#ff8a8a}
+  #banner{position:absolute;left:48px;top:216px;width:1824px;height:44px;line-height:44px;text-align:center;font-size:26px;font-weight:bold;
+    border-radius:10px;background:#ffb02e;color:#2b1c00;display:none;z-index:5}
+
+  #grid{position:absolute;left:48px;top:218px;width:1824px;height:790px}
+  .fx #grid{-webkit-transition:opacity .45s;transition:opacity .45s}
+  #grid.fade{opacity:0}
+  .row{position:absolute;border-radius:16px;overflow:hidden;
+    background:rgba(255,255,255,.07);
+    background:-webkit-linear-gradient(left,rgba(255,255,255,.10),rgba(255,255,255,.04));
+    background:linear-gradient(to right,rgba(255,255,255,.10),rgba(255,255,255,.04));
+    border-left:8px solid #555}
+  .nm{position:absolute;left:22px;top:0;font-weight:bold;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.2px}
+  .wt{position:absolute;right:18px;top:50%;-webkit-transform:translateY(-50%);transform:translateY(-50%);font-weight:bold;line-height:1;white-space:nowrap;text-align:right}
+  .wt i{font-style:normal;font-weight:bold;margin-left:6px;opacity:.85}
+  .wt.tag{letter-spacing:1.5px;padding:5px 14px;border-radius:10px}
+  .meet{display:inline-block;background:#ff7bd0;color:#3b0030;border-radius:6px;padding:2px 8px;margin-right:10px;font-weight:bold;vertical-align:middle;letter-spacing:1px;line-height:1.2}
+  .g{border-left-color:#27d36b}.g .wt{color:#52f090}
+  .y{border-left-color:#ffd23f}.y .wt{color:#ffe070}
+  .o{border-left-color:#ff9a2e}.o .wt{color:#ffb25a}
+  .r{border-left-color:#ff4d5e}.r .wt{color:#ff7d89}
+  .row.dn{border-left-color:#ff4d5e;background:rgba(255,77,94,.2);
+    background:-webkit-linear-gradient(left,rgba(255,77,94,.28),rgba(255,77,94,.08));
+    background:linear-gradient(to right,rgba(255,77,94,.28),rgba(255,77,94,.08))}
+  .row.dn .wt{background:#ff4d5e;color:#fff}
+  .cl{border-left-color:#6b7090;opacity:.55}.cl .wt{color:#aab0d0;background:rgba(255,255,255,.1)}
+  .rf{border-left-color:#8a7bd8;opacity:.6}.rf .wt{color:#cfc6ff;background:rgba(138,123,216,.25)}
+  .op{border-left-color:#5b8cff}.op .wt{color:#9fc0ff}
+
+  #empty{position:absolute;left:0;top:300px;width:1920px;text-align:center;font-size:44px;line-height:1.5;display:none;color:#d6dcff}
+  #empty small{display:block;font-size:28px;opacity:.7}
+  .spin{display:inline-block;width:56px;height:56px;border:6px solid rgba(255,255,255,.2);border-top-color:#ffd978;border-radius:50%;margin-bottom:24px;
+    -webkit-animation:sp 1s linear infinite;animation:sp 1s linear infinite}
+  @-webkit-keyframes sp{from{-webkit-transform:rotate(0deg)}to{-webkit-transform:rotate(360deg)}}
+  @keyframes sp{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+
+  #footer{position:absolute;left:0;bottom:0;width:1920px;height:62px;line-height:62px;background:rgba(3,5,20,.72);font-size:21px;color:#b9c2ee}
+  #dots{position:absolute;left:48px;top:0;width:220px}
+  .dot{display:inline-block;width:16px;height:16px;border-radius:8px;background:rgba(255,255,255,.25);margin-right:12px;vertical-align:middle}
+  #mid{position:absolute;left:280px;top:0;width:1060px;text-align:center;white-space:nowrap;overflow:hidden}
+  #mid a{color:#ffd978;font-weight:bold;text-decoration:none}
+  #right{position:absolute;right:48px;top:0;width:520px;text-align:right;white-space:nowrap}
+  #prog{position:absolute;left:0;top:-5px;height:5px;width:0}
+  #pause{display:none;color:#ffd978;font-weight:bold;margin-right:14px}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="stars"></div>
+  <svg id="castle" viewBox="0 0 1920 420" preserveAspectRatio="none" aria-hidden="true"><path fill="#fff" d="M0 420V330h120v-60h30l15-70 15 70h30v60h70v-120h26l14-110 14 110h26v120h60v-80h40v-50h24l16-120 16 120h24v50h40v80h60V250h30l20-190 20 190h30v140h80v-70h50v-90h30l22-150 22 150h30v90h50v70h80V230h26l14-110 14 110h26v160h60v-60h50v-60h30l20-110 20 110h30v60h50v60h70v-90h30l15-70 15 70h30v90h140v30z"/></svg>
+  <div id="glow"></div>
+  <div id="hl"><div id="label"></div><div id="pname"><span id="pbar"></span><span id="pnm"></span></div></div>
+  <div id="hm"><div id="state"></div><div id="hours"></div><div id="chips"></div></div>
+  <div id="hr"><div id="clock"></div><div id="date"></div></div>
+  <div id="strip"></div>
+  <div id="banner"></div>
+  <div id="grid"></div>
+  <div id="empty"></div>
+  <div id="footer">
+    <div id="prog"></div>
+    <div id="dots"></div>
+    <div id="mid">Wait times powered by <a href="https://themeparks.wiki">ThemeParks.wiki</a> &nbsp;&bull;&nbsp; Unofficial fan-made display, not affiliated with Disney</div>
+    <div id="right"><span id="pause">PAUSED</span><span id="upd"></span></div>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+/* ---------- config ---------- */
+var PARKS = {
+  mk:   {id:"75ea578a-adc8-4116-a54d-dccb60765ef9", name:"Magic Kingdom",     a:"#5b8cff", b:"#b06bff"},
+  epcot:{id:"47f90d2c-e191-4239-a466-5892ef59a88b", name:"EPCOT",             a:"#22d3c5", b:"#4f8dff"},
+  hs:   {id:"288747d1-8b4f-4a64-867e-ea7c9b27bad8", name:"Hollywood Studios", a:"#ff4d8d", b:"#ff9a2e"},
+  ak:   {id:"1c84a229-8862-4648-9c71-378ddd2c7693", name:"Animal Kingdom",    a:"#4ade80", b:"#f5b82e"}
+};
+var ALIAS = {magickingdom:"mk",magic:"mk",hollywoodstudios:"hs",hollywood:"hs",dhs:"hs",animalkingdom:"ak",animal:"ak",dak:"ak"};
+var ZONES = { /* standard offset (hours), abbreviations - US daylight saving rules applied */
+  eastern:{std:-5,s:"EST",d:"EDT"}, central:{std:-6,s:"CST",d:"CDT"}, mountain:{std:-7,s:"MST",d:"MDT"}, pacific:{std:-8,s:"PST",d:"PDT"}
+};
+var ZALIAS = {"america/new_york":"eastern",et:"eastern",est:"eastern","america/chicago":"central",ct:"central",cst:"central","america/denver":"mountain",mt:"mountain","america/los_angeles":"pacific",pt:"pacific"};
+
+function params(){
+  var out = {}, s = location.search.replace(/^\?/, "");
+  if (!s) return out;
+  var parts = s.split("&");
+  for (var i = 0; i < parts.length; i++) {
+    if (!parts[i]) continue;
+    var kv = parts[i].split("="), k = dec(kv[0]), v = kv.length > 1 ? dec(kv.slice(1).join("=")) : "";
+    out[k] = v;
+  }
+  return out;
+}
+function dec(s){ try { return decodeURIComponent(s.replace(/\+/g, " ")); } catch (e) { return s; } }
+var Q = params();
+function has(n){ return Object.prototype.hasOwnProperty.call(Q, n); }
+function num(n, def, lo, hi){ var v = parseFloat(Q[n]); if (isNaN(v)) return def; return Math.min(hi, Math.max(lo, v)); }
+
+var API = (Q.api || "https://api.themeparks.wiki/v1").replace(/\/+$/, "");
+var zk = (Q.tz || "eastern").toLowerCase(); zk = ZALIAS[zk] || zk; if (!ZONES[zk]) zk = "eastern";
+var ZONE = ZONES[zk];
+var ROTATE = num("rotate", 25, 10, 300);
+var REFRESH = num("refresh", 5, 1, 120) * 60000;
+var COLS = Math.round(num("cols", 3, 2, 4)), COLS_FIXED = has("cols");
+var SORT = (Q.sort || "wait").toLowerCase();
+var SHOW_CLOSED = Q.closed !== "0";
+var MEETS = Q.meets === "1";
+var NOWAIT = Q.nowait === "1";
+var H24 = Q.clock === "24";
+var FX = Q.fx !== "0";
+var LABEL = Q.title || "Walt Disney World \u00b7 Live Wait Times";
+var keys = [];
+(Q.parks || "mk,epcot,hs,ak").split(",").forEach(function(s){
+  s = s.replace(/^\s+|\s+$/g, "").toLowerCase(); s = ALIAS[s] || s;
+  if (PARKS[s] && keys.indexOf(s) < 0) keys.push(s);
+});
+if (!keys.length) keys = ["mk","epcot","hs","ak"];
+
+/* ---------- helpers ---------- */
+function $(id){ return document.getElementById(id); }
+var ESC = {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"};
+function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return ESC[c]; }); }
+function pad(n){ return n < 10 ? "0" + n : "" + n; }
+
+/* Time-zone math done by hand (old WebViews ignore Intl timeZone).
+   US rules: DST starts 2nd Sunday of March 02:00 local, ends 1st Sunday of November 02:00 local. */
+function nthSunday(y, month, n){ var dow = new Date(Date.UTC(y, month, 1)).getUTCDay(); return 1 + ((7 - dow) % 7) + 7 * (n - 1); }
+function isDST(ms){
+  var y = new Date(ms + ZONE.std * 3600000).getUTCFullYear();
+  var start = Date.UTC(y, 2, nthSunday(y, 2, 2), 2 - ZONE.std);
+  var end = Date.UTC(y, 10, nthSunday(y, 10, 1), 2 - (ZONE.std + 1));
+  return ms >= start && ms < end;
+}
+function local(ms){ return new Date(ms + (ZONE.std + (isDST(ms) ? 1 : 0)) * 3600000); } /* read with getUTC* */
+function zoneAbbr(ms){ return isDST(ms === undefined ? Date.now() : ms) ? ZONE.d : ZONE.s; }
+function timeParts(ms){
+  var d = local(ms), h = d.getUTCHours(), m = d.getUTCMinutes();
+  if (H24) return {t: pad(h) + ":" + pad(m), ap: ""};
+  return {t: (h % 12 || 12) + ":" + pad(m), ap: h < 12 ? "AM" : "PM"};
+}
+function tm(ms){ var p = timeParts(ms); return p.t + (p.ap ? "\u00a0" + p.ap : ""); }
+function todayStr(){ var d = local(Date.now()); return d.getUTCFullYear() + "-" + pad(d.getUTCMonth() + 1) + "-" + pad(d.getUTCDate()); }
+var DAYS = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+var MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+function dateLabel(ms){ var d = local(ms); return DAYS[d.getUTCDay()] + ", " + MONTHS[d.getUTCMonth()] + " " + d.getUTCDate(); }
+function parseISO(s){
+  var t = Date.parse(s); if (!isNaN(t)) return t;
+  var m = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)(?::(\d\d)(?:\.\d+)?)?(Z|([+-])(\d\d):?(\d\d))?$/.exec(s || "");
+  if (!m) return NaN;
+  t = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0));
+  if (m[8]) t -= (m[8] === "-" ? -1 : 1) * ((+m[9]) * 60 + (+m[10])) * 60000;
+  return t;
+}
+
+/* XMLHttpRequest JSON getter with timeout - callback(err, json) */
+function getJSON(url, cb){
+  var done = false, xhr = new XMLHttpRequest();
+  function finish(err, j){ if (done) return; done = true; clearTimeout(timer); cb(err, j); }
+  var timer = setTimeout(function(){ try { xhr.abort(); } catch (e) {} finish(new Error("timeout")); }, 20000);
+  try {
+    xhr.open("GET", url, true);
+    xhr.onreadystatechange = function(){
+      if (xhr.readyState !== 4) return;
+      if (xhr.status >= 200 && xhr.status < 300) {
+        var j; try { j = JSON.parse(xhr.responseText); } catch (e) { finish(new Error("bad json")); return; }
+        finish(null, j);
+      } else finish(new Error("HTTP " + xhr.status));
+    };
+    xhr.onerror = function(){ finish(new Error("network")); };
+    xhr.send(null);
+  } catch (e) { finish(e); }
+}
+
+/* ---------- state ---------- */
+var data = {};       // key -> {rows:[...], fetched:ms}
+var sched = {};      // key -> {date, fetched, items}
+var lastOK = 0, failCount = 0, refreshTimer = null;
+var store = null;
+try { store = window.localStorage; store.setItem("wsign_t", "1"); } catch (e) { store = null; }
+try {
+  var c = store ? JSON.parse(store.getItem("wsign_cache") || "null") : null;
+  if (c && c.data && Date.now() - c.t < 3600000) { data = c.data; sched = c.sched || {}; lastOK = c.t; }
+} catch (e) {}
+function saveCache(){ if (!store) return; try { store.setItem("wsign_cache", JSON.stringify({t:lastOK, data:data, sched:sched})); } catch (e) {} }
+
+/* ---------- fetching ---------- */
+function loadLive(key, cb){
+  getJSON(API + "/entity/" + PARKS[key].id + "/live", function(err, j){
+    if (err || !j) { cb(false); return; }
+    var rows = [], list = j.liveData || [];
+    for (var i = 0; i < list.length; i++) {
+      var e = list[i], sq = e.queue && e.queue.STANDBY;
+      var w = (sq && sq.waitTime !== null && sq.waitTime !== undefined) ? sq.waitTime : null;
+      var isAttr = e.entityType === "ATTRACTION";
+      var isMeet = MEETS && e.entityType === "SHOW" && w !== null;
+      if (!isAttr && !isMeet) continue;
+      if (!NOWAIT && e.status === "OPERATING" && w === null) continue;
+      rows.push({n:e.name, s:e.status || "CLOSED", w:w, m:isMeet});
+    }
+    data[key] = {rows:rows, fetched:Date.now()};
+    cb(true);
+  });
+}
+function loadSched(key, cb){
+  var today = todayStr(), s = sched[key];
+  if (s && s.date === today && Date.now() - s.fetched < 1800000) { cb(); return; }
+  getJSON(API + "/entity/" + PARKS[key].id + "/schedule", function(err, j){
+    if (!err && j) {
+      var items = [], list = j.schedule || [];
+      for (var i = 0; i < list.length; i++) if (list[i].date === today)
+        items.push({type:list[i].type, d:list[i].description || "", o:list[i].openingTime, c:list[i].closingTime});
+      sched[key] = {date:today, fetched:Date.now(), items:items};
+    }
+    cb();
+  });
+}
+function refreshAll(){
+  clearTimeout(refreshTimer);
+  var pending = keys.length, anyOK = false;
+  keys.forEach(function(k){
+    loadLive(k, function(ok){
+      if (ok) anyOK = true;
+      loadSched(k, function(){
+        pending--;
+        if (pending > 0) return;
+        if (anyOK) { lastOK = Date.now(); failCount = 0; saveCache(); } else { failCount++; }
+        var wait = anyOK ? REFRESH : Math.min(30000 * Math.pow(2, failCount - 1), 180000);
+        refreshTimer = setTimeout(refreshAll, wait);
+        renderCurrent(false);
+      });
+    });
+  });
+}
+
+/* ---------- row building ---------- */
+function rank(r){ if (r.s === "OPERATING") return 0; if (r.s === "DOWN") return 1; if (r.s === "REFURBISHMENT") return 2; return 3; }
+function buildRows(key){
+  var d = data[key]; if (!d) return [];
+  var rows = d.rows.filter(function(r){ return SHOW_CLOSED || r.s === "OPERATING" || r.s === "DOWN"; });
+  rows.sort(function(a, b){
+    var ra = rank(a), rb = rank(b); if (ra !== rb) return ra - rb;
+    if (SORT !== "name" && ra === 0) { var wa = a.w === null ? -1 : a.w, wb = b.w === null ? -1 : b.w; if (wa !== wb) return wb - wa; }
+    return a.n < b.n ? -1 : a.n > b.n ? 1 : 0;
+  });
+  return rows;
+}
+function level(w){ return w < 20 ? "g" : w < 40 ? "y" : w < 60 ? "o" : "r"; }
+function rowHTML(r, x, y, w, rh){
+  var cls, wt, tagFs = Math.round(rh * .34);
+  var tag = r.m ? '<span class="meet" style="font-size:' + Math.round(rh * .24) + 'px">MEET</span>' : "";
+  if (r.s === "OPERATING") {
+    if (r.w === null) { cls = "op"; wt = '<div class="wt tag" style="font-size:' + tagFs + 'px">OPEN</div>'; }
+    else { cls = level(r.w); wt = '<div class="wt" style="font-size:' + Math.round(rh * .64) + 'px">' + r.w + '<i style="font-size:' + Math.round(rh * .3) + 'px">min</i></div>'; }
+  } else if (r.s === "DOWN") { cls = "dn"; wt = '<div class="wt tag" style="font-size:' + tagFs + 'px">DOWN</div>'; }
+  else if (r.s === "REFURBISHMENT") { cls = "rf"; wt = '<div class="wt tag" style="font-size:' + tagFs + 'px">REFURB</div>'; }
+  else { cls = "cl"; wt = '<div class="wt tag" style="font-size:' + tagFs + 'px">CLOSED</div>'; }
+  var nameW = w - 22 - 8 - Math.round(rh * 2.0);
+  return '<div class="row ' + cls + '" style="left:' + x + 'px;top:' + y + 'px;width:' + w + 'px;height:' + rh + 'px">' +
+    '<div class="nm" data-rh="' + rh + '" style="width:' + nameW + 'px;height:' + rh + 'px;line-height:' + rh + 'px;font-size:' + Math.round(rh * .45) + 'px">' + tag + esc(r.n) + '</div>' + wt + '</div>';
+}
+
+/* ---------- park hours ---------- */
+function renderHours(key){
+  var st = $("state"), hrs = $("hours"), chips = $("chips");
+  var s = sched[key], op = null, extra = [];
+  if (s && s.date === todayStr()) s.items.forEach(function(x){
+    if (x.type === "OPERATING") op = x;
+    else if (x.type === "TICKETED_EVENT" || x.type === "EXTRA_HOURS" || x.type === "INFO") extra.push(x);
+  });
+  if (!op) { st.className = ""; st.innerHTML = ""; st.style.display = "none"; hrs.innerHTML = s ? "Hours not posted for today" : ""; chips.innerHTML = ""; return; }
+  st.style.display = "inline-block";
+  var now = Date.now(), o = parseISO(op.o), c = parseISO(op.c);
+  if (now >= o && now < c) { st.className = "st-open"; st.innerHTML = "Open"; }
+  else if (now < o) { st.className = "st-pre"; st.innerHTML = "Opens soon"; }
+  else { st.className = "st-closed"; st.innerHTML = "Closed for the day"; }
+  hrs.innerHTML = "Today&nbsp; " + tm(o) + " \u2013 " + tm(c);
+  var h = "";
+  extra.slice(0, 2).forEach(function(x){ h += "<span>" + esc(x.d || "Event") + " " + tm(parseISO(x.o)) + (x.c ? "\u2013" + tm(parseISO(x.c)) : "") + "</span>"; });
+  chips.innerHTML = h;
+}
+
+/* ---------- rendering ---------- */
+var pi = 0, page = 0, slideStart = Date.now(), slideDur = ROTATE * 1000, paused = false;
+var ROWS_MAX = 12, GAP_X = 30, GAP_Y = 6, GRID_W = 1824;
+function colsFor(n){ return (!COLS_FIXED && n <= 16) ? 2 : COLS; }
+function pagesFor(key){ var n = buildRows(key).length; return Math.max(1, Math.ceil(n / (ROWS_MAX * colsFor(n)))); }
+function setAccent(park){
+  $("pbar").style.background = park.a;
+  $("pbar").style.backgroundImage = "-webkit-linear-gradient(top," + park.a + "," + park.b + ")";
+  $("prog").style.background = park.a;
+  $("prog").style.backgroundImage = "-webkit-linear-gradient(left," + park.a + "," + park.b + ")";
+  $("glow").style.backgroundImage = "-webkit-linear-gradient(left," + park.a + ",rgba(0,0,0,0) 70%)";
+}
+function renderCurrent(resetTimer){
+  var key = keys[pi], park = PARKS[key], rows = buildRows(key), grid = $("grid");
+  setAccent(park);
+  $("label").innerHTML = esc(LABEL);
+  $("pnm").innerHTML = esc(park.name);
+  renderHours(key);
+  var d = data[key], emptyEl = $("empty"), banner = $("banner");
+  var stale = lastOK && (Date.now() - lastOK > REFRESH * 2 + 60000);
+  if (!d) {
+    grid.style.display = "none"; $("strip").innerHTML = ""; banner.style.display = "none";
+    emptyEl.style.display = "block";
+    emptyEl.innerHTML = failCount > 0
+      ? '<div class="spin"></div><br>Can\u2019t reach the wait-time service right now<small>Check the Wi-Fi \u2013 retrying automatically (attempt ' + failCount + ')</small>'
+      : '<div class="spin"></div><br>Loading live wait times\u2026';
+  } else {
+    emptyEl.style.display = "none"; grid.style.display = "block";
+    var showBanner = stale || (failCount > 0 && lastOK);
+    var gridTop = showBanner ? 270 : 218, gridH = showBanner ? 738 : 790;
+    grid.style.top = gridTop + "px"; grid.style.height = gridH + "px";
+    var cols = colsFor(rows.length), per = ROWS_MAX * cols;
+    var pages = Math.max(1, Math.ceil(rows.length / per));
+    if (page >= pages) page = 0;
+    var slice = rows.slice(page * per, page * per + per);
+    var nrows = Math.max(4, Math.min(ROWS_MAX, Math.ceil(slice.length / cols)));
+    var rh = Math.min(100, Math.floor(gridH / nrows)) - GAP_Y;
+    var colW = Math.floor((GRID_W - (cols - 1) * GAP_X) / cols);
+    var usedRows = Math.min(nrows, Math.ceil(slice.length / cols) || 1);
+    var offY = Math.max(0, Math.floor((gridH - usedRows * (rh + GAP_Y)) / 2));
+    var html = "";
+    for (var i = 0; i < slice.length; i++) {
+      var col = Math.floor(i / nrows), r = i % nrows;
+      html += rowHTML(slice[i], col * (colW + GAP_X), offY + r * (rh + GAP_Y) + GAP_Y / 2, colW, rh);
+    }
+    grid.innerHTML = html;
+    /* give each name all the room its wait badge leaves, then shrink long names */
+    var rowEls = grid.getElementsByClassName("row");
+    for (var k = 0; k < rowEls.length; k++) {
+      var rowEl = rowEls[k], el = rowEl.getElementsByClassName("nm")[0], wtEl = rowEl.getElementsByClassName("wt")[0];
+      var h0 = +el.getAttribute("data-rh");
+      el.style.width = Math.max(100, colW - 8 - 22 - 18 - wtEl.offsetWidth - 16) + "px";
+      if (el.scrollWidth > el.clientWidth + 1) el.style.fontSize = Math.round(h0 * .37) + "px";
+      if (el.scrollWidth > el.clientWidth + 1) el.style.fontSize = Math.round(h0 * .31) + "px";
+    }
+    // summary strip
+    var all = d.rows.filter(function(r){ return !r.m; });
+    var open = all.filter(function(r){ return r.s === "OPERATING"; });
+    var down = all.filter(function(r){ return r.s === "DOWN"; });
+    var waits = open.filter(function(r){ return r.w !== null; });
+    var avg = waits.length ? Math.round(waits.reduce(function(s, r){ return s + r.w; }, 0) / waits.length) : null;
+    var top = waits.slice().sort(function(a, b){ return b.w - a.w; })[0];
+    var h = "<b>" + open.length + "</b>&nbsp;of " + all.length + " attractions open";
+    if (down.length) h += '<span class="sep">|</span><span class="dn"><b>' + down.length + "</b> temporarily down</span>";
+    if (avg !== null) h += '<span class="sep">|</span>Average wait <b>' + avg + " min</b>";
+    if (top && top.w > 0) h += '<span class="sep">|</span>Longest <b>' + esc(top.n) + " " + top.w + " min</b>";
+    if (pages > 1) h += '<span class="sep">|</span>Page ' + (page + 1) + " of " + pages;
+    $("strip").innerHTML = h;
+    if (showBanner) {
+      banner.style.display = "block";
+      banner.innerHTML = "Connection problem \u2013 showing data from " + tm(lastOK) + " " + zoneAbbr() + ". Retrying\u2026";
+    } else banner.style.display = "none";
+  }
+  var dots = "";
+  for (var j = 0; j < keys.length; j++) {
+    dots += j === pi ? '<span class="dot" style="width:44px;background:' + park.a + '"></span>' : '<span class="dot"></span>';
+  }
+  $("dots").innerHTML = dots;
+  $("upd").innerHTML = lastOK ? "Updated " + tm(lastOK) + " " + zoneAbbr() : "Waiting for data\u2026";
+  if (resetTimer) { slideStart = Date.now(); slideDur = Math.max(8000, ROTATE * 1000 / pagesFor(key)); }
+}
+function go(delta){
+  var g = $("grid"); if (FX) g.className = "fade";
+  setTimeout(function(){
+    var key = keys[pi], pages = pagesFor(key);
+    if (delta > 0) { if (page + 1 < pages) page++; else { pi = (pi + 1) % keys.length; page = 0; } }
+    else { if (page > 0) page--; else { pi = (pi - 1 + keys.length) % keys.length; page = pagesFor(keys[pi]) - 1; } }
+    renderCurrent(true); g.className = "";
+  }, FX ? 450 : 0);
+}
+setInterval(function(){
+  if (paused) slideStart += 250;
+  var el = Date.now() - slideStart;
+  $("prog").style.width = Math.min(100, el / slideDur * 100) + "%";
+  if (paused || el < slideDur) return;
+  if (keys.length === 1 && pagesFor(keys[0]) === 1) { slideStart = Date.now(); renderCurrent(false); }
+  else { slideStart = Date.now() + 1000; go(1); }
+}, 250);
+document.addEventListener("keydown", function(e){
+  var k = e.keyCode || e.which;
+  if (k === 39 || k === 40) { go(1); slideStart = Date.now() + 1000; }
+  else if (k === 37 || k === 38) { go(-1); slideStart = Date.now() + 1000; }
+  else if (k === 13 || k === 32 || k === 23 || k === 66) { paused = !paused; $("pause").style.display = paused ? "inline" : "none"; }
+}, false);
+
+/* ---------- clock ---------- */
+function tick(){
+  var now = Date.now(), p = timeParts(now);
+  $("clock").innerHTML = p.t + (p.ap ? "<small>" + p.ap + "</small>" : "");
+  $("date").innerHTML = dateLabel(now) + " &nbsp;\u00b7&nbsp; " + zoneAbbr(now);
+}
+setInterval(tick, 1000); tick();
+setInterval(function(){ if (data[keys[pi]]) renderHours(keys[pi]); }, 30000);
+
+/* ---------- stage scaling, stars ---------- */
+function fit(){
+  var w = window.innerWidth || document.documentElement.clientWidth, h = window.innerHeight || document.documentElement.clientHeight;
+  var s = Math.min(w / 1920, h / 1080), st = $("stage").style, tr = "scale(" + s + ")";
+  st.webkitTransform = tr; st.transform = tr;
+  st.left = Math.round((w - 1920 * s) / 2) + "px"; st.top = Math.round((h - 1080 * s) / 2) + "px";
+}
+window.addEventListener("resize", fit, false); fit();
+if (FX) document.body.className = "fx";
+(function(){
+  var h = "", n = FX ? 45 : 30;
+  for (var i = 0; i < n; i++) {
+    var sz = 1 + Math.random() * 3, delay = "-" + (Math.random() * 4).toFixed(2) + "s", dur = (3 + Math.random() * 4).toFixed(1) + "s";
+    h += '<div class="star" style="left:' + Math.floor(Math.random() * 1920) + 'px;top:' + Math.floor(Math.random() * 1080) + 'px;width:' + sz.toFixed(1) + 'px;height:' + sz.toFixed(1) +
+      'px;-webkit-animation-delay:' + delay + ';animation-delay:' + delay + ';-webkit-animation-duration:' + dur + ';animation-duration:' + dur + '"></div>';
+  }
+  $("stars").innerHTML = h;
+})();
+
+/* ---------- go ---------- */
+renderCurrent(true);
+refreshAll();
+/* safety net: reload once a day at 04:00 to clear any memory growth on the player */
+setInterval(function(){ var d = local(Date.now()); if (d.getUTCHours() === 4 && d.getUTCMinutes() === 0) location.reload(); }, 60000);
+})();
+</script>
+</body>
+</html>
