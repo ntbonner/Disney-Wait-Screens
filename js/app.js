@@ -2106,14 +2106,33 @@
     updateShare();
     if (screen === "settings") fillSettings();
   }
+  var noiseToast = 0;
+  function paintNoise() {
+    var el = $("set-vol");
+    if (el) el.textContent = cfg.vol + "%";
+  }
+  function showNoiseLevel() {
+    var el = $("now-playing");
+    var text = "Magic Noise Level " + cfg.vol + "%";
+    el.hidden = false;
+    el.textContent = text;
+    clearTimeout(noiseToast);
+    noiseToast = setTimeout(function () {
+      if (el.textContent !== text) return;
+      if (cfg.music === "off") { el.hidden = true; el.textContent = ""; return; }
+      if (cfg.music === "radio" && !matchedLoopId) { pollNowPlaying(); return; }
+      var match = matchedLoop();
+      if (match) musicChip(match.label);
+      else if (cfg.music === "youtube") musicChip("YouTube park music");
+    }, 2500);
+  }
   function nudgeVolume(delta) {
     cfg.vol = clamp(cfg.vol + delta, 0, 100);
     patchStored({ vol: cfg.vol });
     setMusicVolume();
-    if (cfg.music !== "off") {
-      var st = activeStation();
-      musicChip((cfg.music === "radio" ? st.name : "YouTube") + " · volume " + cfg.vol);
-    }
+    paintNoise();
+    showNoiseLevel();
+    updateShare();
   }
 
   /* ---------- settings ---------- */
@@ -2227,6 +2246,7 @@
     paintTripParts();
     draftRotate = cfg.rotate;
     $("set-rot").textContent = String(draftRotate);
+    paintNoise();
     $("set-scroll").setAttribute("aria-pressed", cfg.autoscroll ? "true" : "false");
     $("set-scroll").textContent = cfg.autoscroll ? "Autoscroll on" : "Autoscroll off";
     $("set-fwauto").setAttribute("aria-pressed", cfg.fwauto ? "true" : "false");
@@ -2562,6 +2582,8 @@
     $("nav-music").addEventListener("click", cycleMusic);
     $("vol-down").addEventListener("click", function () { nudgeVolume(-10); });
     $("vol-up").addEventListener("click", function () { nudgeVolume(10); });
+    $("set-vol-minus").addEventListener("click", function () { nudgeVolume(-10); });
+    $("set-vol-plus").addEventListener("click", function () { nudgeVolume(10); });
     $("set-name").addEventListener("input", function () {
       cfg.name = this.value.replace(/^\s+|\s+$/g, "").slice(0, 40);
       renderChrome();

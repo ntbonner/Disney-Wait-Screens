@@ -216,12 +216,12 @@ a { color: #ffd978; }
 }
 #set-name, #set-trip { height: 64px; }
 #set-plans, #set-dining { resize: none; }
-.stepper button, #set-save, #set-scroll, #set-fwauto {
+.stepper button, #set-save, #set-scroll, #set-fwauto, #set-hidebar, #set-matchmusic {
   height: 64px; min-width: 72px; padding: 0 22px; border-radius: 16px; border: 2px solid rgba(255,255,255,.3);
   background: rgba(255,255,255,.08); font-size: 28px; font-weight: 800;
 }
 #set-rot { min-width: 140px; text-align: center; font-size: 40px; font-weight: 800; }
-#set-scroll[aria-pressed="false"], #set-fwauto[aria-pressed="false"] { opacity: .55; }
+#set-scroll[aria-pressed="false"], #set-fwauto[aria-pressed="false"], #set-hidebar[aria-pressed="false"], #set-matchmusic[aria-pressed="false"] { opacity: .55; }
 #set-save { background: #ffd978; color: #2b2100; border-color: #ffd978; }
 #set-msg { font-size: 22px; color: #b9f6c9; margin-left: 8px; }
 .fine { margin-top: 8px; font-size: 18px; color: #c9d2ff; line-height: 1.35; }
@@ -233,6 +233,11 @@ a { color: #ffd978; }
 .date-step span { min-width: 88px; text-align: center; font-size: 26px; font-weight: 800; }
 #nav-music, #vol-down, #vol-up { min-width: 0; }
 #vol-down, #vol-up { width: 70px; padding: 0; }
+.noise-label {
+  color: #ffd978; font-size: 15px; font-weight: 800; line-height: 1.15;
+  letter-spacing: .2px; text-align: right; white-space: nowrap;
+}
+#set-vol { min-width: 140px; text-align: center; font-size: 40px; font-weight: 800; }
 #now-playing, #music-hint {
   position: absolute; right: 40px; bottom: 118px; z-index: 20;
   background: rgba(8,12,40,.88); border: 2px solid rgba(255,255,255,.25);

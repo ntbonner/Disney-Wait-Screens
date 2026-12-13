@@ -186,6 +186,14 @@
         <button type="button" id="set-matchmusic" tabindex="0" aria-pressed="true">Match music to park/resort</button>
       </div>
       <div class="field">
+        <span class="lbl" id="noise-settings-label">Magic Noise Level</span>
+        <div class="stepper" role="group" aria-labelledby="noise-settings-label">
+          <button type="button" id="set-vol-minus" tabindex="0" aria-label="Lower Magic Noise Level" title="Lower Magic Noise Level">−</button>
+          <span id="set-vol">40%</span>
+          <button type="button" id="set-vol-plus" tabindex="0" aria-label="Raise Magic Noise Level" title="Raise Magic Noise Level">+</button>
+        </div>
+      </div>
+      <div class="field">
         <span class="lbl">Park music</span>
         <div class="toggle-row" id="set-music">
           <button type="button" data-music="off" tabindex="0">Off</button>
@@ -243,8 +251,9 @@
     <button type="button" id="nav-countdown" data-screen="countdown" tabindex="0">Countdown</button>
     <button type="button" id="nav-resort" data-screen="resort" tabindex="0">Resort</button>
     <button type="button" id="nav-music" tabindex="0" aria-pressed="false">Music</button>
-    <button type="button" id="vol-down" tabindex="0" aria-label="Volume down">−</button>
-    <button type="button" id="vol-up" tabindex="0" aria-label="Volume up">+</button>
+    <span class="noise-label" id="noise-label">Magic Noise Level</span>
+    <button type="button" id="vol-down" tabindex="0" aria-label="Lower Magic Noise Level" title="Lower Magic Noise Level">−</button>
+    <button type="button" id="vol-up" tabindex="0" aria-label="Raise Magic Noise Level" title="Raise Magic Noise Level">+</button>
   </nav>
 
   <footer id="credit">Wait times powered by <a href="https://themeparks.wiki" tabindex="-1">ThemeParks.wiki</a> · Unofficial fan-made display, not affiliated with Disney</footer>
