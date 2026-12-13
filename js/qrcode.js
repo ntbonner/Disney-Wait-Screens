@@ -2284,6 +2284,11 @@ var qrcode = function() {
     return toUTF8Array(s);
   };
 
+  // The default encoder keeps only the low 8 bits, so a curly apostrophe
+  // (U+2019, which phone and TV keyboards insert) and accents like é are
+  // not valid UTF-8 in the QR payload. Share links must round-trip.
+  qrcode.stringToBytes = qrcode.stringToBytesFuncs["UTF-8"];
+
 }();
 
 (function (factory) {

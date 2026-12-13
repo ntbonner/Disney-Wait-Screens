@@ -79,7 +79,11 @@ To change the list, edit the `CHANNELS` array at the top of `js/app.js`, or pass
 
 Music is off until someone presses **Music** (or OK on that button). Browsers block autoplay with sound, so the first start has to be a remote press. After that the choice is remembered. If the next visit cannot start audio on its own, the screen says **Press OK to start music**.
 
-The Music button turns the last choice back on (radio or YouTube). **−** and **+** change the volume. Fireworks pauses the music so it does not play over the stream, and the music resumes when you leave that screen.
+The **Music** button cycles Off → Loop'd → Atmospheres → Sorcerer Radio → Off. **−** and **+** change the volume. The same stations are buttons in Settings. Fireworks pauses every source, including a resort or park loop, and the previous music resumes when you leave that screen.
+
+**Match music to park/resort** is on by default once music is on. On the Parks screen the visible 220×220 player switches to that park’s area loop when the park changes (rotation or remote). On the Resort screen it switches to that hotel’s loop. The same video is not restarted if the park or resort did not change. Leaving those screens returns to the radio station or your own `musicyt`. If a park or resort has no verified id, the radio keeps playing. `matchmusic=0` turns matching off. `resortmusic=0` still works and means the same thing. If YouTube will not unmute without another gesture, the screen says **Press OK for park music** or **Press OK for resort music**.
+
+Headless Chrome often returns YouTube error 150 or 101 for these embeds even when oEmbed says the video allows embedding. The player stays visible and the chip says the browser blocked the loop. A normal TV browser is where playback has to be confirmed.
 
 Radio uses Sorcerer Radio’s public HTTPS streams. Nothing is downloaded into this repo. The default station is **Loop’d** (Disney park area music):
 
@@ -95,7 +99,18 @@ Checked from this environment on 2026-12-13: that URL redirects to `https://*.li
 
 Those addresses are the ones published by Sorcerer Radio’s own player at [srsounds.com](https://srsounds.com/wp/). Rope Drop, Seasons, Spa Day, and Mocha are further channels on that same player if you want a custom `musicurl`.
 
-YouTube music is a visible 220×220 player (above the 200×200 minimum). It is not a hidden audio element. Set `musicyt` to a video id or a playlist id that starts with `PL`.
+YouTube music is a visible 220×220 player (above the 200×200 minimum). Nothing is drawn on top of it. It is not a hidden audio element. Set `musicyt` to a video id or a playlist id that starts with `PL` for the source used when you are not on a park or resort screen.
+
+Park loops live in `data/parks.json`. Each id returned HTTP 200 from `https://www.youtube.com/oembed` on 13 December 2026:
+
+| Park | Video | Id |
+| --- | --- | --- |
+| Magic Kingdom | Main Street, U.S.A. 4 Hour Music Loop | `iMcJHoTzPN4` |
+| EPCOT | Epcot Entrance and World Celebration Background Music Loop | `r-0Kc_fcrp0` |
+| Hollywood Studios | Hollywood Boulevard full source audio loop | `yAJf5UxzWeY` |
+| Animal Kingdom | Oasis relaxing scenery and music | `ukrGZ5nBfI0` |
+
+Each resort’s `musicyt` in `data/resorts.json` was checked the same way. Titles include Contemporary (`Kkx9y9WbFRU`), Polynesian (`6L_omYO4pHY`), Grand Floridian (`sub5i5FHY_0`), Wilderness Lodge (`_9iBpr11ydA`), Fort Wilderness (`exrwQYV5gCI`), Beach Club (`zvFGN4JHsPw`), Yacht Club (`1ckl6RO97AI`), BoardWalk (`EEY-x8NsksM`), Riviera (`oAvZHUiAGW4`), Caribbean Beach (`q4GQtcvUgfA`), Pop Century (`LW0yJudTQUQ`), Art of Animation (`7sj-QLgGSDA`), Animal Kingdom Lodge (`x5_h08oUWkU`), Coronado Springs (`bC3JTQqaRjY`), All-Star Music (`gtReE4y_tbM`), Port Orleans French Quarter (`vz0TIIqyyzQ`), Port Orleans Riverside (`4EmJ-c6O68Q`), Saratoga Springs (`eAz1wAu-PSU`), and Old Key West (`PGdX_5V68No`).
 
 ## Resort activities
 
@@ -141,7 +156,8 @@ Saved settings include the family name, trip date, resort, plans, park list, rot
 | `hidebar` | `0` | `1` auto-hides the menu bar after 10 seconds |
 | `music` | `off` | `radio`, `youtube`, or `off` |
 | `musicurl` | Loop'd stream | Custom HTTPS radio URL |
-| `musicyt` | empty | YouTube video id or playlist id (`PL…`) for park music |
+| `musicyt` | empty | YouTube video id or playlist id (`PL…`) used when not matching a park or resort |
+| `matchmusic` | `1` | `0` keeps the radio or your own YouTube id instead of switching with the park or resort. `resortmusic=0` is the same switch |
 | `vol` | `40` | Music volume, 0–100 |
 | `parks` | `mk,epcot,hs,ak` | Parks to rotate, in order. Aliases: `magic`, `hollywood`, `dhs`, `animal`, `dak` |
 | `rotate` | `25` | Seconds per board page (10–300). With more than one page, each page gets a share of this |
@@ -175,7 +191,8 @@ https://ntbonner.github.io/Disney-Wait-Screens/?name=The%20Bonners&trip=2026-12-
 - `css/app.css` — layout, at a 1920×1080 stage scaled to the TV
 - `js/app.js` — data, screens, remote focus, fireworks player, music
 - `js/qrcode.js` — MIT-licensed QR generator (Kazuhiko Arase) for the share code
-- `data/resorts.json` — typical resort activities, editable
+- `data/resorts.json` — typical resort activities, restaurants, and each hotel’s music loop
+- `data/parks.json` — area-music loop for each theme park
 - `.nojekyll` — so GitHub Pages serves the files as they are
 
 The board reloads once a day around 4:00 in the sign’s time zone to clear a player that has been up all night.

@@ -47,9 +47,20 @@
 
   function $(id) { return document.getElementById(id); }
   function esc(s) {
-    return String(s).replace(/[&<>"']/g, function (c) {
-      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    return String(s == null ? "" : s).replace(/[&<>"'`\u2018\u2019\u201C\u201D]/g, function (c) {
+      return {
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+        "`": "&#96;", "\u2018": "&#8216;", "\u2019": "&#8217;",
+        "\u201C": "&#8220;", "\u201D": "&#8221;"
+      }[c];
     });
+  }
+  function guard(label, fn) {
+    try { return fn(); }
+    catch (err) {
+      try { console.error(label, err); } catch (e) {}
+      return err;
+    }
   }
   function pad(n) { return n < 10 ? "0" + n : "" + n; }
   function clamp(n, lo, hi) { return Math.min(hi, Math.max(lo, n)); }
@@ -138,6 +149,9 @@
     if (has(Q, "resort")) resort = String(Q.resort || "").toLowerCase().replace(/[^a-z0-9-]/g, "");
     var plans = stored.plans || "";
     if (has(Q, "plans")) plans = String(Q.plans || "").replace(/\|/g, "\n");
+    var matchMusic = stored.matchMusic !== false && stored.resortMusic !== false;
+    if (has(Q, "matchmusic")) matchMusic = Q.matchmusic !== "0";
+    else if (has(Q, "resortmusic")) matchMusic = Q.resortmusic !== "0";
     var dining = stored.dining || "";
     if (has(Q, "dining")) dining = String(Q.dining || "").replace(/;/g, "\n");
     var refreshMin = parseFloat(Q.refresh);
@@ -163,6 +177,7 @@
       plans: String(plans || "").slice(0, 500),
       dining: String(dining || "").slice(0, 800),
       ll: Q.ll === "1",
+      matchMusic: matchMusic,
       parks: parks,
       rotate: clamp(rotate, 10, 300),
       autoscroll: autoscroll,
@@ -200,6 +215,7 @@
     if (has(Q, "resort")) patch.resort = cfg.resort;
     if (has(Q, "plans")) patch.plans = cfg.plans;
     if (has(Q, "dining")) patch.dining = cfg.dining;
+    if (has(Q, "matchmusic") || has(Q, "resortmusic")) patch.matchMusic = cfg.matchMusic;
     if (Object.keys(patch).length) patchStored(patch);
   })();
   function vacationLead(name) {
@@ -628,6 +644,9 @@
   }
 
   function renderHome() {
+    guard("home", function () { renderHomeNow(); });
+  }
+  function renderHomeNow() {
     var info = currentShow();
     if (!info.show) $("home-show").textContent = "No fireworks posted for tonight";
     else if (info.phase === "live") $("home-show").textContent = shortShowName(info.show.name) + " is on now";
@@ -654,6 +673,12 @@
     return String(cfg.plans || "").split(/\n/).map(function (s) { return s.replace(/^\s+|\s+$/g, ""); }).filter(Boolean);
   }
   function renderResort() {
+    if (guard("resort", function () { renderResortNow(); })) {
+      var title = $("resort-title");
+      if (title) title.textContent = "This resort couldn't be drawn. The rest of the sign is fine.";
+    }
+  }
+  function renderResortNow() {
     var focusLabel = document.activeElement && document.activeElement.closest && document.activeElement.closest("#resort-picker")
       ? document.activeElement.textContent : "";
     var picker = $("resort-picker");
@@ -684,6 +709,7 @@
     $("resort-kicker").textContent = r.area || "";
     $("resort-kicker").style.color = r.accent || "#ffd978";
     $("resort-title").textContent = r.name;
+    $("stage").classList.toggle("matched-music", !!(cfg.matchMusic && cfg.musicStarted && cfg.music !== "off" && cleanVideoId(r.musicyt)));
     $("resort-disclaimer").textContent = "Typical activities, check the My Disney Experience app for today's times.";
     var live = $("resort-live");
     live.innerHTML = "";
@@ -751,17 +777,26 @@
     var acts = $("resort-acts");
     acts.innerHTML = "";
     (r.activities || []).forEach(function (a) {
-      var li = document.createElement("li");
-      li.innerHTML = esc(a.name) + "<small>" + esc([a.when, a.where].filter(Boolean).join(" · ")) + "</small>";
-      acts.appendChild(li);
+      try {
+        var li = document.createElement("li");
+        li.textContent = a.name || "";
+        var sm = document.createElement("small");
+        sm.textContent = [a.when, a.where].filter(Boolean).join(" · ");
+        li.appendChild(sm);
+        acts.appendChild(li);
+      } catch (e) {}
     });
     if (focusLabel) {
       var again = Array.prototype.filter.call(picker.querySelectorAll("button"), function (b) { return b.textContent === focusLabel; })[0];
       if (again) again.focus();
     }
+    syncMusicSource();
   }
 
   function renderCountdown() {
+    guard("countdown", function () { renderCountdownNow(); });
+  }
+  function renderCountdownNow() {
     $("count-name").textContent = vacationLead(cfg.name);
     var n = daysUntil(cfg.trip);
     var num = "Set a date";
@@ -846,11 +881,15 @@
     return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), h, min) - offset * 3600000;
   }
   function ourReservations() {
-    return String(cfg.dining || "").split(/\n|;/).map(function (line) {
-      var parts = line.split("|").map(function (s) { return s.replace(/^\s+|\s+$/g, ""); });
-      if (!parts[1]) return null;
-      return { time: parts[0] || "", name: parts[1], place: parts[2] || "", at: reservationWhen(parts[0] || "") };
-    }).filter(Boolean);
+    var out = [];
+    String(cfg.dining || "").split(/\n|;/).forEach(function (line) {
+      try {
+        var parts = line.split("|").map(function (s) { return s.replace(/^\s+|\s+$/g, ""); });
+        if (!parts[1]) return;
+        out.push({ time: parts[0] || "", name: parts[1], place: parts[2] || "", at: reservationWhen(parts[0] || "") });
+      } catch (e) {}
+    });
+    return out;
   }
   function placeMatches(place, key) {
     var raw = String(place || "").toLowerCase();
@@ -886,12 +925,20 @@
   }
   function paintOurs(el, list) {
     if (!el) return;
-    var next = nextReservation(list);
-    if (!list.length) { el.hidden = true; el.innerHTML = ""; return; }
-    el.hidden = false;
-    var top = next || list[0];
-    el.className = next ? "next" : "";
-    el.innerHTML = "Our reservation: " + esc(top.time + " · " + top.name) + (next ? " <small>" + esc(countdownLabel(next.at)) + "</small>" : "");
+    guard("reservations", function () {
+      var next = nextReservation(list);
+      el.textContent = "";
+      if (!list.length) { el.hidden = true; return; }
+      el.hidden = false;
+      el.classList.toggle("next", !!next);
+      var top = next || list[0];
+      el.appendChild(document.createTextNode("Our reservation: " + top.time + " · " + top.name));
+      if (next) {
+        var sm = document.createElement("small");
+        sm.textContent = " " + countdownLabel(next.at);
+        el.appendChild(sm);
+      }
+    });
   }
   function drawQr(el, text) {
     if (!el) return;
@@ -947,6 +994,8 @@
     ensurePicker();
     var key = keys[pi], park = PARKS[key], grid = $("grid");
     $("stage").setAttribute("data-park", key);
+    var parkLoop = parkMusic[key] && cleanVideoId(parkMusic[key].musicyt);
+    $("stage").classList.toggle("matched-music", !!(cfg.matchMusic && cfg.musicStarted && cfg.music !== "off" && parkLoop));
     $("pbar").style.background = park.a;
     $("prog").style.background = "linear-gradient(to right," + park.a + "," + park.b + ")";
     $("glow").style.backgroundImage = "linear-gradient(to right," + park.a + ",rgba(0,0,0,0) 70%)";
@@ -977,7 +1026,9 @@
       $("empty").hidden = true;
       $("stale").hidden = true;
       $("dining").hidden = false;
-      paintDining(key);
+      if (guard("dining", function () { paintDining(key); })) {
+        $("dining-note").textContent = "Dining couldn't be drawn. The rest of the sign is fine.";
+      }
     } else {
       $("ticket").hidden = true;
       $("dining").hidden = true;
@@ -987,13 +1038,19 @@
         requestAnimationFrame(function () { renderBoard(resetTimer, (attempt || 0) + 1); });
         return;
       }
-      if (mode === "ll") paintLightning(key);
-      else paintGrid(key);
+      if (mode === "ll") {
+        if (guard("lightning", function () { paintLightning(key); })) {
+          $("strip").textContent = "Lightning Lane couldn't be drawn. The rest of the sign is fine.";
+        }
+      } else if (guard("board", function () { paintGrid(key); })) {
+        $("strip").textContent = "The wait board couldn't be drawn. The rest of the sign is fine.";
+      }
     }
     var paused = !cfg.autoscroll || userPaused;
     $("upd").textContent = (lastOK ? "Updated " + tmPlain(lastOK) + " " + zoneAbbr() : "Waiting for data…") + (paused ? "  ·  Rotation paused" : "");
     if (resetTimer) slideDur = Math.max(8000, cfg.rotate * 1000 / pagesFor(key));
     if (resetTimer) slideStart = Date.now();
+    syncMusicSource();
   }
 
   function paintGrid(key) {
@@ -1120,11 +1177,22 @@
       list.innerHTML = "<p>Restaurant list is still loading.</p>";
     }
     names.forEach(function (n) {
-      var row = document.createElement("div");
-      row.className = "dine-row";
-      var st = liveMap[n] ? (liveMap[n] === "OPERATING" ? "Open" : liveMap[n] === "CLOSED" ? "Closed" : liveMap[n]) : "";
-      row.innerHTML = "<span>" + esc(n) + "</span>" + (st ? '<span class="st ' + (st === "Open" ? "st-open" : "st-closed") + '">' + esc(st) + "</span>" : "");
-      list.appendChild(row);
+      try {
+        var row = document.createElement("div");
+        row.className = "dine-row";
+        var label = document.createElement("span");
+        label.textContent = n;
+        row.appendChild(label);
+        var raw = liveMap[n];
+        if (raw) {
+          var st = raw === "OPERATING" ? "Open" : raw === "CLOSED" ? "Closed" : String(raw);
+          var badge = document.createElement("span");
+          badge.className = "st " + (st === "Open" ? "st-open" : "st-closed");
+          badge.textContent = st;
+          row.appendChild(badge);
+        }
+        list.appendChild(row);
+      } catch (e) {}
     });
     drawQr($("dining-qr"), DINE_URL[key] || "https://disneyworld.disney.go.com/dining/");
   }
@@ -1740,15 +1808,29 @@
     el.hidden = false;
     el.textContent = text;
   }
-  function showMusicHint(on) {
+  var musicHintKind = "";
+  var matchedLoopId = "";
+  var musicMountingId = "";
+  var parkMusic = {};
+  function showMusicHint(on, kind) {
     musicHintOn = !!on;
-    $("music-hint").hidden = !on;
+    musicHintKind = on ? (kind || "start") : "";
+    var el = $("music-hint");
+    el.hidden = !on;
+    el.textContent = musicHintKind === "match"
+      ? (screen === "resort" ? "Press OK for resort music" : "Press OK for park music")
+      : "Press OK to start music";
   }
   function updateMusicButtons() {
-    var on = cfg.music !== "off";
     var btn = $("nav-music");
+    var on = cfg.music !== "off";
     btn.setAttribute("aria-pressed", on ? "true" : "false");
-    btn.textContent = on ? "Music on" : "Music";
+    var labels = { loopd: "Loop'd", atmospheres: "Atmospheres", sorcerer: "Sorcerer" };
+    if (!on) btn.textContent = "Music";
+    else if (matchedLoopId && screen === "resort") btn.textContent = "Resort";
+    else if (matchedLoopId && screen === "parks") btn.textContent = "Park";
+    else if (cfg.music === "youtube") btn.textContent = "YouTube";
+    else btn.textContent = labels[cfg.musicStation] || "Radio";
   }
   function pollNowPlaying() {
     var st = activeStation();
@@ -1776,8 +1858,8 @@
     $("music-slot").innerHTML = "";
     $("music-yt").hidden = true;
   }
-  function mountMusicYt() {
-    var id = cfg.musicyt;
+  function mountMusicYt(id, kind) {
+    kind = kind || "youtube";
     $("music-yt").hidden = false;
     if (!id) {
       destroyMusicYt();
@@ -1786,7 +1868,9 @@
       return Promise.resolve();
     }
     return ensureAPI().then(function () {
-      if (cfg.music !== "youtube" || screen === "fireworks") return;
+      if (screen === "fireworks") return;
+      if (kind === "youtube" && cfg.music !== "youtube") return;
+      if (kind === "match" && matchedLoopId !== id) return;
       destroyMusicYt();
       $("music-yt").hidden = false;
       var holder = document.createElement("div");
@@ -1804,9 +1888,22 @@
               ev.target.unMute();
               ev.target.playVideo();
             } catch (e) {}
-            showMusicHint(false);
+            setTimeout(function () {
+              var muted = false;
+              try { muted = !!(ev.target.isMuted && ev.target.isMuted()); } catch (e2) { muted = true; }
+              if (kind === "match" && muted) showMusicHint(true, "match");
+              else showMusicHint(false);
+            }, 400);
           },
-          onError: function () { musicChip("That YouTube music id didn’t play."); }
+          onError: function (ev) {
+            var code = ev && ev.data;
+            if (code === 101 || code === 150 || code === 100 || code === 5) {
+              musicChip(kind === "match"
+                ? "This browser blocked that loop (YouTube " + code + ")."
+                : "That YouTube music id didn’t play.");
+              if (kind === "match") showMusicHint(true, "match");
+            } else musicChip("That YouTube music id didn’t play.");
+          }
         }
       };
       if (/^PL/.test(id)) {
@@ -1814,10 +1911,52 @@
         playerVars.list = id;
       } else opts.videoId = id;
       musicPlayer = new YT.Player("music-yt-player", opts);
-      musicChip("YouTube park music");
+      if (kind !== "resort") musicChip("YouTube park music");
     }).catch(function () {
       musicChip("The YouTube player didn’t load.");
     });
+  }
+  function cleanVideoId(value) {
+    return String(value || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40);
+  }
+  function matchedLoop() {
+    if (!cfg.matchMusic || !cfg.musicStarted || cfg.music === "off" || screen === "fireworks") return null;
+    if (screen === "resort") {
+      var r = currentResort();
+      var rid = r && cleanVideoId(r.musicyt);
+      if (!rid) return null;
+      var rlabel = r.musicTitle || (r.name.replace(/^Disney's /, "") + " area loop");
+      return { id: rid, label: rlabel };
+    }
+    if (screen === "parks") {
+      var info = parkMusic[keys[pi]] || {};
+      var pid = cleanVideoId(info.musicyt);
+      if (!pid) return null;
+      return { id: pid, label: info.musicTitle || (PARKS[keys[pi]].name + " area loop") };
+    }
+    return null;
+  }
+  function syncMusicSource() {
+    if (screen === "fireworks") { pauseParkMusic(); return; }
+    var match = matchedLoop();
+    if (match) {
+      if (matchedLoopId === match.id && (musicPlayer || musicMountingId === match.id)) return;
+      matchedLoopId = match.id;
+      musicMountingId = match.id;
+      try { $("park-audio").pause(); } catch (e) {}
+      clearInterval(musicPoll);
+      musicChip(match.label);
+      showMusicHint(false);
+      mountMusicYt(match.id, "match");
+      updateMusicButtons();
+      return;
+    }
+    var leaving = !!matchedLoopId;
+    matchedLoopId = "";
+    musicMountingId = "";
+    if (leaving) destroyMusicYt();
+    if (cfg.music !== "off" && cfg.musicStarted) startMusic();
+    else if (cfg.music === "off") stopMusicPlayback();
   }
   function startMusic() {
     showMusicHint(false);
@@ -1827,9 +1966,13 @@
       return Promise.resolve();
     }
     if (cfg.music === "radio") {
-      destroyMusicYt();
       var audio = $("park-audio");
       var url = activeStation().url;
+      if (!matchedLoopId && audio.getAttribute("src") === url && !audio.paused) {
+        updateMusicButtons();
+        return Promise.resolve();
+      }
+      destroyMusicYt();
       if (audio.getAttribute("src") !== url) audio.src = url;
       setMusicVolume();
       clearInterval(musicPoll);
@@ -1843,7 +1986,7 @@
     if (cfg.music === "youtube") {
       $("park-audio").pause();
       clearInterval(musicPoll);
-      return mountMusicYt();
+      return mountMusicYt(cfg.musicyt, "youtube");
     }
     stopMusicPlayback();
     return Promise.resolve();
@@ -1864,23 +2007,32 @@
     $("music-yt").hidden = true;
   }
   function resumeParkMusic() {
-    if (cfg.music === "off" || !cfg.musicStarted) return;
     if (screen === "fireworks") return;
-    startMusic();
+    syncMusicSource();
   }
-  function toggleMusic() {
-    if (cfg.music === "off") {
-      cfg.music = cfg.musicPref === "youtube" ? "youtube" : "radio";
+  function cycleMusic() {
+    var order = ["loopd", "atmospheres", "sorcerer"];
+    if (cfg.music === "off" || cfg.music === "youtube" || cfg.musicUrl) {
+      cfg.music = "radio";
+      cfg.musicStation = "loopd";
+      cfg.musicUrl = "";
       cfg.musicStarted = true;
-      patchStored({ music: cfg.music, musicStarted: true, musicStation: cfg.musicStation, musicUrl: cfg.musicUrl, musicyt: cfg.musicyt });
-      startMusic();
     } else {
-      cfg.musicPref = cfg.music;
-      cfg.music = "off";
-      cfg.musicStarted = false;
-      patchStored({ music: "off", musicStarted: false, musicPref: cfg.musicPref });
-      stopMusicPlayback();
+      var i = order.indexOf(cfg.musicStation);
+      if (i < 0 || i === order.length - 1) {
+        cfg.music = "off";
+        cfg.musicStarted = false;
+      } else {
+        cfg.musicStation = order[i + 1];
+        cfg.musicStarted = true;
+      }
     }
+    patchStored({
+      music: cfg.music, musicStarted: cfg.musicStarted, musicStation: cfg.musicStation,
+      musicUrl: cfg.musicUrl, musicPref: cfg.music === "off" ? cfg.musicPref : cfg.music
+    });
+    if (cfg.music === "off") stopMusicPlayback();
+    else syncMusicSource();
     updateShare();
     if (screen === "settings") fillSettings();
   }
@@ -1964,6 +2116,8 @@
     else u.searchParams.delete("hidebar");
     if (cfg.music !== "off") u.searchParams.set("music", cfg.music);
     else u.searchParams.delete("music");
+    if (!cfg.matchMusic) u.searchParams.set("matchmusic", "0");
+    else u.searchParams.delete("matchmusic");
     setOrDel("musicurl", cfg.musicUrl);
     setOrDel("musicyt", cfg.musicyt);
     if (cfg.vol !== 40) u.searchParams.set("vol", String(cfg.vol));
@@ -1975,7 +2129,9 @@
     else u.searchParams.delete("dining");
     if (cfg.ll) u.searchParams.set("ll", "1");
     else u.searchParams.delete("ll");
-    return u.toString();
+    // URLSearchParams encodes ', &, <, >, and quotes. Force the apostrophe
+    // as well, including a curly one a TV keyboard may have typed.
+    return u.toString().replace(/'/g, "%27").replace(/\u2019/g, "%E2%80%99");
   }
   function updateShare() {
     var el = $("share-url");
@@ -2007,6 +2163,8 @@
     $("set-fwauto").textContent = cfg.fwauto ? "Fireworks auto-switch on" : "Fireworks auto-switch off";
     $("set-hidebar").setAttribute("aria-pressed", cfg.hidebar ? "true" : "false");
     $("set-hidebar").textContent = cfg.hidebar ? "Hide menu bar on" : "Hide menu bar off";
+    $("set-matchmusic").setAttribute("aria-pressed", cfg.matchMusic ? "true" : "false");
+    $("set-matchmusic").textContent = cfg.matchMusic ? "Match music to park/resort on" : "Match music to park/resort off";
     Array.prototype.forEach.call($("set-music").querySelectorAll("button"), function (b) {
       b.setAttribute("aria-pressed", b.getAttribute("data-music") === cfg.music ? "true" : "false");
     });
@@ -2070,13 +2228,14 @@
     cfg.autoscroll = $("set-scroll").getAttribute("aria-pressed") === "true";
     cfg.fwauto = $("set-fwauto").getAttribute("aria-pressed") === "true";
     cfg.hidebar = $("set-hidebar").getAttribute("aria-pressed") === "true";
+    cfg.matchMusic = $("set-matchmusic").getAttribute("aria-pressed") === "true";
     keys = parks.slice();
     if (pi >= keys.length) pi = 0;
     page = 0;
     var ok = patchStored({
       name: cfg.name, trip: cfg.trip, plans: cfg.plans, dining: cfg.dining, parks: cfg.parks, rotate: cfg.rotate,
       autoscroll: cfg.autoscroll, fwauto: cfg.fwauto, hidebar: cfg.hidebar,
-      music: cfg.music, musicPref: cfg.musicPref, musicStation: cfg.musicStation,
+      music: cfg.music, musicPref: cfg.musicPref, musicStation: cfg.musicStation, matchMusic: cfg.matchMusic,
       musicUrl: cfg.musicUrl, musicyt: cfg.musicyt, vol: cfg.vol, musicStarted: cfg.musicStarted,
       resort: cfg.resort
     });
@@ -2090,7 +2249,13 @@
 
   /* ---------- navigation ---------- */
   function barButtons() { return Array.prototype.slice.call($("bar").querySelectorAll("button")); }
-  function barButton(name) { return document.querySelector('#bar button[data-screen="' + name + '"]'); }
+  function barButton(name) {
+    var buttons = document.querySelectorAll("#bar button");
+    for (var i = 0; i < buttons.length; i++) {
+      if (buttons[i].getAttribute("data-screen") === name) return buttons[i];
+    }
+    return null;
+  }
   function isVisible(el) {
     if (!el || el.disabled || el.hidden) return false;
     if (el.closest("[hidden]")) return false;
@@ -2173,13 +2338,16 @@
       b.setAttribute("aria-current", b.getAttribute("data-screen") === name ? "page" : "false");
     });
     $("stage").setAttribute("data-screen", name);
+    $("stage").classList.remove("matched-music");
     if (name === "settings") fillSettings();
     if (name === "parks") renderBoard(false);
     if (name === "countdown") startSky();
+    if (name === "resort") renderResort();
     if (name === "fireworks") {
       pauseParkMusic();
       startFireworks();
     } else if (wasFireworks) resumeParkMusic();
+    else syncMusicSource();
     renderChrome();
     focusFirstContent();
     pokeHud();
@@ -2245,6 +2413,14 @@
       e.stopPropagation();
       moveFocus(dir);
       return;
+    }
+    if ((k === 13 || k === 23) && musicHintKind === "match" && !isEditing(e.target) && musicPlayer) {
+      try {
+        musicPlayer.unMute();
+        musicPlayer.setVolume(cfg.vol);
+        musicPlayer.playVideo();
+        showMusicHint(false);
+      } catch (err) {}
     }
     if (k === 13 || k === 23) {
       if (e.repeat) return;
@@ -2313,7 +2489,7 @@
         if (dest) showScreen(dest);
       });
     });
-    $("nav-music").addEventListener("click", toggleMusic);
+    $("nav-music").addEventListener("click", cycleMusic);
     $("vol-down").addEventListener("click", function () { nudgeVolume(-10); });
     $("vol-up").addEventListener("click", function () { nudgeVolume(10); });
     $("set-name").addEventListener("input", function () {
@@ -2346,6 +2522,15 @@
       $("set-hidebar").textContent = cfg.hidebar ? "Hide menu bar on" : "Hide menu bar off";
       patchStored({ hidebar: cfg.hidebar });
       pokeHud();
+      updateShare();
+    });
+    $("set-matchmusic").addEventListener("click", function () {
+      cfg.matchMusic = $("set-matchmusic").getAttribute("aria-pressed") !== "true";
+      $("set-matchmusic").setAttribute("aria-pressed", cfg.matchMusic ? "true" : "false");
+      $("set-matchmusic").textContent = cfg.matchMusic ? "Match music to park/resort on" : "Match music to park/resort off";
+      patchStored({ matchMusic: cfg.matchMusic });
+      matchedLoopId = "";
+      syncMusicSource();
       updateShare();
     });
     Array.prototype.forEach.call($("set-music").querySelectorAll("button"), function (b) {
@@ -2413,9 +2598,13 @@
     pokeHud();
     updateMusicButtons();
     if (cfg.music !== "off") {
-      if (cfg.musicStarted) startMusic();
-      else showMusicHint(true);
+      if (cfg.musicStarted) syncMusicSource();
+      else showMusicHint(true, "start");
     }
+    fetch("data/parks.json").then(function (res) { return res.json(); }).then(function (j) {
+      parkMusic = (j && j.parks) || {};
+      if (screen === "parks") syncMusicSource();
+    }).catch(function () {});
     fetch("data/resorts.json").then(function (res) { return res.json(); }).then(function (j) {
       resortList = j.resorts || [];
       if (!currentResort() && resortList[0]) cfg.resort = resortList[0].id;
