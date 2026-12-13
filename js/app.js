@@ -1888,7 +1888,7 @@
     var el = $("music-hint");
     el.hidden = !on;
     el.textContent = musicHintKind === "match"
-      ? (screen === "resort" ? "Press OK for resort music" : "Press OK for park music")
+      ? (screen === "resort" ? "Press OK for resort music" : screen === "home" ? "Press OK for home music" : "Press OK for park music")
       : "Press OK to start music";
   }
   function updateMusicButtons() {
@@ -1897,6 +1897,7 @@
     btn.setAttribute("aria-pressed", on ? "true" : "false");
     var labels = { loopd: "Loop'd", atmospheres: "Atmospheres", sorcerer: "Sorcerer" };
     if (!on) btn.textContent = "Music";
+    else if (matchedLoopId && screen === "home") btn.textContent = "Home";
     else if (matchedLoopId && screen === "resort") btn.textContent = "Resort";
     else if (matchedLoopId && screen === "parks") btn.textContent = "Park";
     else if (cfg.music === "youtube") btn.textContent = "YouTube";
@@ -1911,6 +1912,7 @@
     fetch("https://np.tritondigital.com/public/nowplaying?mountName=" + encodeURIComponent(st.mount) + "&numberToFetch=1&eventType=track")
       .then(function (res) { return res.text(); })
       .then(function (xml) {
+        if (matchedLoopId || cfg.music !== "radio") return;
         var title = /name="cue_title"><!\[CDATA\[(.*?)\]\]>/.exec(xml);
         var artist = /name="track_artist_name"><!\[CDATA\[(.*?)\]\]>/.exec(xml);
         var bits = [st.name];
@@ -1920,7 +1922,12 @@
       })
       .catch(function () { if (cfg.music === "radio") musicChip(st.name); });
   }
+  var musicLoop = null;
+  var musicLoopTimer = 0;
   function destroyMusicYt() {
+    clearInterval(musicLoopTimer);
+    musicLoopTimer = 0;
+    musicLoop = null;
     if (musicPlayer) {
       try { musicPlayer.destroy(); } catch (e) {}
       musicPlayer = null;
@@ -1928,7 +1935,25 @@
     $("music-slot").innerHTML = "";
     $("music-yt").hidden = true;
   }
-  function mountMusicYt(id, kind) {
+  function seekLoop(player, loop) {
+    if (!player || !loop) return;
+    try {
+      player.seekTo(loop.start, true);
+      player.playVideo();
+    } catch (e) {}
+  }
+  function armMusicLoop(player, loop) {
+    clearInterval(musicLoopTimer);
+    musicLoop = loop;
+    if (!loop) return;
+    musicLoopTimer = setInterval(function () {
+      if (!musicPlayer || !musicLoop || musicPlayer !== player) return;
+      var time = -1;
+      try { time = player.getCurrentTime(); } catch (e) { return; }
+      if (time >= musicLoop.end - 0.35) seekLoop(player, musicLoop);
+    }, 400);
+  }
+  function mountMusicYt(id, kind, loop) {
     kind = kind || "youtube";
     $("music-yt").hidden = false;
     if (!id) {
@@ -1940,13 +1965,17 @@
     return ensureAPI().then(function () {
       if (screen === "fireworks") return;
       if (kind === "youtube" && cfg.music !== "youtube") return;
-      if (kind === "match" && matchedLoopId !== id) return;
+      if (kind === "match" && matchedLoopId !== (loop && loop.key ? loop.key : id)) return;
       destroyMusicYt();
       $("music-yt").hidden = false;
       var holder = document.createElement("div");
       holder.id = "music-yt-player";
       $("music-slot").appendChild(holder);
       var playerVars = { autoplay: 1, controls: 1, rel: 0, playsinline: 1, modestbranding: 1 };
+      if (loop && !/^PL/.test(id)) {
+        playerVars.start = loop.start;
+        playerVars.end = loop.end;
+      }
       var opts = {
         width: "220",
         height: "220",
@@ -1955,15 +1984,23 @@
           onReady: function (ev) {
             try {
               ev.target.setVolume(cfg.vol);
+              if (loop) ev.target.seekTo(loop.start, true);
               ev.target.unMute();
               ev.target.playVideo();
             } catch (e) {}
+            if (loop) armMusicLoop(ev.target, loop);
             setTimeout(function () {
               var muted = false;
               try { muted = !!(ev.target.isMuted && ev.target.isMuted()); } catch (e2) { muted = true; }
               if (kind === "match" && muted) showMusicHint(true, "match");
               else showMusicHint(false);
             }, 400);
+          },
+          onStateChange: function (ev) {
+            if (!loop || ev.data !== 0) return;
+            var time = -1;
+            try { time = ev.target.getCurrentTime(); } catch (e) {}
+            if (time < 0 || time < loop.start + 1 || time >= loop.end - 0.35) seekLoop(ev.target, loop);
           },
           onError: function (ev) {
             var code = ev && ev.data;
@@ -1981,7 +2018,7 @@
         playerVars.list = id;
       } else opts.videoId = id;
       musicPlayer = new YT.Player("music-yt-player", opts);
-      if (kind !== "resort") musicChip("YouTube park music");
+      if (kind === "youtube") musicChip("YouTube park music");
     }).catch(function () {
       musicChip("The YouTube player didn’t load.");
     });
@@ -1989,35 +2026,60 @@
   function cleanVideoId(value) {
     return String(value || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40);
   }
+  function loopWindow(entry) {
+    var start = parseInt(entry && entry.start, 10);
+    if (isNaN(start) || start < 0) start = 30;
+    var end = parseInt(entry && entry.end, 10);
+    if (isNaN(end) || end <= start) end = start + 60;
+    return { start: start, end: end };
+  }
+  function asLoop(id, label, entry) {
+    var win = loopWindow(entry);
+    return { id: id, label: label, start: win.start, end: win.end, key: id + "@" + win.start + "-" + win.end };
+  }
   function matchedLoop() {
     if (!cfg.matchMusic || !cfg.musicStarted || cfg.music === "off" || screen === "fireworks") return null;
+    if (screen === "home") {
+      var home = parkMusic.home || {};
+      var hid = cleanVideoId(home.musicyt);
+      if (!hid) return null;
+      return asLoop(hid, home.musicTitle || "Magic Kingdom", home);
+    }
     if (screen === "resort") {
       var r = currentResort();
       var rid = r && cleanVideoId(r.musicyt);
       if (!rid) return null;
       var rlabel = r.musicTitle || (r.name.replace(/^Disney's /, "") + " area loop");
-      return { id: rid, label: rlabel };
+      return asLoop(rid, rlabel, r);
     }
     if (screen === "parks") {
       var info = parkMusic[keys[pi]] || {};
       var pid = cleanVideoId(info.musicyt);
       if (!pid) return null;
-      return { id: pid, label: info.musicTitle || (PARKS[keys[pi]].name + " area loop") };
+      return asLoop(pid, info.musicTitle || (PARKS[keys[pi]].name + " area loop"), info);
     }
     return null;
   }
   function syncMusicSource() {
     if (screen === "fireworks") { pauseParkMusic(); return; }
     var match = matchedLoop();
+    $("stage").classList.toggle("matched-music", !!match);
     if (match) {
-      if (matchedLoopId === match.id && (musicPlayer || musicMountingId === match.id)) return;
-      matchedLoopId = match.id;
-      musicMountingId = match.id;
+      if (matchedLoopId === match.key && (musicPlayer || musicMountingId === match.key)) {
+        $("music-yt").hidden = false;
+        if (musicPlayer && musicPlayer.playVideo) {
+          try { musicPlayer.playVideo(); } catch (e) {}
+        }
+        updateMusicButtons();
+        return;
+      }
+      matchedLoopId = match.key;
+      musicMountingId = match.key;
       try { $("park-audio").pause(); } catch (e) {}
       clearInterval(musicPoll);
       musicChip(match.label);
       showMusicHint(false);
-      mountMusicYt(match.id, "match");
+      mountMusicYt(match.id, "match", match);
       updateMusicButtons();
       return;
     }
@@ -2700,12 +2762,15 @@
     }).then(applyChannelFile).catch(function () {});
     fetch("data/parks.json").then(function (res) { return res.json(); }).then(function (j) {
       parkMusic = (j && j.parks) || {};
-      if (screen === "parks") syncMusicSource();
+      if (screen === "parks" || screen === "home") syncMusicSource();
     }).catch(function () {});
     fetch("data/resorts.json").then(function (res) { return res.json(); }).then(function (j) {
       resortList = j.resorts || [];
       if (!currentResort() && resortList[0]) cfg.resort = resortList[0].id;
-      if (screen === "resort") renderResort();
+      if (screen === "resort") {
+        renderResort();
+        syncMusicSource();
+      }
     }).catch(function () {
       $("resort-title").textContent = "Resort list didn’t load";
       $("resort-disclaimer").textContent = "data/resorts.json could not be read.";

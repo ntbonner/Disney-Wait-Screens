@@ -1,21 +1,35 @@
 {
-  "note": "Park-wide area loops. Each musicyt was checked with YouTube oEmbed (HTTP 200 means the video allows embedding). Edit the ids if a video is taken down.",
+  "note": "Park and home area loops. Each musicyt was checked with YouTube oEmbed (HTTP 200 means the video allows embedding) on 2026-12-13. start and end are seconds. The player loops that 60-second window. These uploads are continuous loops without chapter markers, so the window starts at 30 seconds. Nothing is downloaded.",
   "parks": {
     "mk": {
       "musicyt": "iMcJHoTzPN4",
-      "musicTitle": "Main Street, U.S.A. 4 Hour Music Loop | Disney's Magic Kingdom"
+      "musicTitle": "Main Street, U.S.A. 4 Hour Music Loop | Disney's Magic Kingdom",
+      "start": 30,
+      "end": 90
     },
     "epcot": {
       "musicyt": "r-0Kc_fcrp0",
-      "musicTitle": "Epcot Entrance and World Celebration Background Music Loop (Feat. Pinar Toprak)"
+      "musicTitle": "Epcot Entrance and World Celebration Background Music Loop (Feat. Pinar Toprak)",
+      "start": 30,
+      "end": 90
     },
     "hs": {
       "musicyt": "yAJf5UxzWeY",
-      "musicTitle": "Hollywood Boulevard | Full Source Audio Loop | Disney's Hollywood Studios"
+      "musicTitle": "Hollywood Boulevard | Full Source Audio Loop | Disney's Hollywood Studios",
+      "start": 30,
+      "end": 90
     },
     "ak": {
       "musicyt": "ukrGZ5nBfI0",
-      "musicTitle": "Disney's Animal Kingdom Oasis | Relaxing Scenery & Music in 4K"
+      "musicTitle": "Disney's Animal Kingdom Oasis | Relaxing Scenery & Music in 4K",
+      "start": 30,
+      "end": 90
+    },
+    "home": {
+      "musicyt": "iMcJHoTzPN4",
+      "musicTitle": "Main Street, U.S.A. 4 Hour Music Loop | Disney's Magic Kingdom",
+      "start": 30,
+      "end": 90
     }
   }
 }

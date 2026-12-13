@@ -1,5 +1,5 @@
 {
-  "note": "Typical recurring activities, not a live calendar. Edit this file to update the lists. Times change; check My Disney Experience for today.",
+  "note": "Typical recurring activities, not a live calendar. Edit this file to update the lists. Times change; check My Disney Experience for today. Each musicyt loops from start to end (seconds). These are continuous loops without chapter markers, so the window starts at 30.",
   "resorts": [
     {
       "id": "contemporary",
@@ -41,7 +41,9 @@
         "Contempo Cafe"
       ],
       "musicyt": "Kkx9y9WbFRU",
-      "musicTitle": "Disney's Contemporary Resort music loop"
+      "musicTitle": "Disney's Contemporary Resort music loop",
+      "start": 30,
+      "end": 90
     },
     {
       "id": "polynesian",
@@ -83,7 +85,9 @@
         "Trader Sam's Grog Grotto"
       ],
       "musicyt": "6L_omYO4pHY",
-      "musicTitle": "Disney's Polynesian Village Resort Music Loop (100% accurate!)"
+      "musicTitle": "Disney's Polynesian Village Resort Music Loop (100% accurate!)",
+      "start": 30,
+      "end": 90
     },
     {
       "id": "grand-floridian",
@@ -125,7 +129,9 @@
         "Grand Floridian Cafe"
       ],
       "musicyt": "sub5i5FHY_0",
-      "musicTitle": "Disney's Grand Floridian Resort Music Loop"
+      "musicTitle": "Disney's Grand Floridian Resort Music Loop",
+      "start": 30,
+      "end": 90
     },
     {
       "id": "wilderness-lodge",
@@ -165,7 +171,9 @@
         "Geyser Point Bar & Grill"
       ],
       "musicyt": "_9iBpr11ydA",
-      "musicTitle": "Disney's Wilderness Lodge Resort Background Music - Walt Disney World"
+      "musicTitle": "Disney's Wilderness Lodge Resort Background Music - Walt Disney World",
+      "start": 30,
+      "end": 90
     },
     {
       "id": "fort-wilderness",
@@ -209,7 +217,9 @@
         "Crockett's Tavern"
       ],
       "musicyt": "exrwQYV5gCI",
-      "musicTitle": "Disney Fort Wilderness Pioneer Hall background music"
+      "musicTitle": "Disney Fort Wilderness Pioneer Hall background music",
+      "start": 30,
+      "end": 90
     },
     {
       "id": "beach-club",
@@ -250,7 +260,9 @@
         "Beach Club Marketplace"
       ],
       "musicyt": "zvFGN4JHsPw",
-      "musicTitle": "Disney's Beach Club Resort Area Music & Ambience"
+      "musicTitle": "Disney's Beach Club Resort Area Music & Ambience",
+      "start": 30,
+      "end": 90
     },
     {
       "id": "yacht-club",
@@ -291,7 +303,9 @@
         "Crew's Cup Lounge"
       ],
       "musicyt": "1ckl6RO97AI",
-      "musicTitle": "Disney's Yacht Club Resort at Walt Disney World Inspired Ambience and Background Music"
+      "musicTitle": "Disney's Yacht Club Resort at Walt Disney World Inspired Ambience and Background Music",
+      "start": 30,
+      "end": 90
     },
     {
       "id": "boardwalk",
@@ -332,7 +346,9 @@
         "BoardWalk Deli"
       ],
       "musicyt": "EEY-x8NsksM",
-      "musicTitle": "Disney's BoardWalk Resort Background Music - Walt Disney World"
+      "musicTitle": "Disney's BoardWalk Resort Background Music - Walt Disney World",
+      "start": 30,
+      "end": 90
     },
     {
       "id": "riviera",
@@ -368,7 +384,9 @@
         "Bar Riva"
       ],
       "musicyt": "oAvZHUiAGW4",
-      "musicTitle": "Disney's Riviera Resort Lobby Background Music - Walt Disney World"
+      "musicTitle": "Disney's Riviera Resort Lobby Background Music - Walt Disney World",
+      "start": 30,
+      "end": 90
     },
     {
       "id": "caribbean-beach",
@@ -409,7 +427,9 @@
         "Banana Cabana"
       ],
       "musicyt": "q4GQtcvUgfA",
-      "musicTitle": "Disney's Caribbean Beach Resort Exterior Background Music"
+      "musicTitle": "Disney's Caribbean Beach Resort Exterior Background Music",
+      "start": 30,
+      "end": 90
     },
     {
       "id": "pop-century",
@@ -443,7 +463,9 @@
         "Everything POP Shopping & Dining"
       ],
       "musicyt": "LW0yJudTQUQ",
-      "musicTitle": "Disney's Pop Century Resort Music Loop 2021 Present"
+      "musicTitle": "Disney's Pop Century Resort Music Loop 2021 Present",
+      "start": 30,
+      "end": 90
     },
     {
       "id": "art-of-animation",
@@ -477,7 +499,9 @@
         "Landscape of Flavors"
       ],
       "musicyt": "7sj-QLgGSDA",
-      "musicTitle": "Animation Hall Background Music - Walt Disney World"
+      "musicTitle": "Animation Hall Background Music - Walt Disney World",
+      "start": 30,
+      "end": 90
     },
     {
       "id": "animal-kingdom-lodge",
@@ -512,13 +536,15 @@
       ],
       "diningUrl": "https://disneyworld.disney.go.com/dining/",
       "restaurants": [
-        "Boma — Flavors of Africa",
-        "Jiko — The Cooking Place",
+        "Boma \u2014 Flavors of Africa",
+        "Jiko \u2014 The Cooking Place",
         "Sanaa",
         "The Mara"
       ],
       "musicyt": "x5_h08oUWkU",
-      "musicTitle": "Animal Kingdom Lodge Music Loop"
+      "musicTitle": "Animal Kingdom Lodge Music Loop",
+      "start": 30,
+      "end": 90
     },
     {
       "id": "coronado-springs",
@@ -553,12 +579,14 @@
       ],
       "diningUrl": "https://disneyworld.disney.go.com/dining/",
       "restaurants": [
-        "Toledo — Tapas, Steak & Seafood",
+        "Toledo \u2014 Tapas, Steak & Seafood",
         "Three Bridges Bar & Grill",
         "El Mercado de Coronado"
       ],
       "musicyt": "bC3JTQqaRjY",
-      "musicTitle": "Disney's Coronado Springs Resort Background Music - Walt Disney World"
+      "musicTitle": "Disney's Coronado Springs Resort Background Music - Walt Disney World",
+      "start": 30,
+      "end": 90
     },
     {
       "id": "all-star",
@@ -593,7 +621,9 @@
         "End Zone Food Court"
       ],
       "musicyt": "gtReE4y_tbM",
-      "musicTitle": "Disney's All Star Music Resort Inspired Ambience and Background Music"
+      "musicTitle": "Disney's All Star Music Resort Inspired Ambience and Background Music",
+      "start": 30,
+      "end": 90
     },
     {
       "id": "port-orleans-french-quarter",
@@ -620,7 +650,7 @@
         },
         {
           "name": "Carriage rides",
-          "where": "Resort porte cochère",
+          "where": "Resort porte coch\u00e8re",
           "when": "Evenings, when offered"
         }
       ],
@@ -630,7 +660,9 @@
         "Scat Cat's Club"
       ],
       "musicyt": "vz0TIIqyyzQ",
-      "musicTitle": "Disney's Port Orleans Resort – French Quarter Inspired Ambience and Background"
+      "musicTitle": "Disney's Port Orleans Resort \u2013 French Quarter Inspired Ambience and Background",
+      "start": 30,
+      "end": 90
     },
     {
       "id": "port-orleans-riverside",
@@ -676,7 +708,9 @@
         "Boatwright's Dining Hall"
       ],
       "musicyt": "4EmJ-c6O68Q",
-      "musicTitle": "Port Orleans Riverside | Relaxing Jazz Music"
+      "musicTitle": "Port Orleans Riverside | Relaxing Jazz Music",
+      "start": 30,
+      "end": 90
     },
     {
       "id": "saratoga-springs",
@@ -724,7 +758,9 @@
         "The Paddock Grill"
       ],
       "musicyt": "eAz1wAu-PSU",
-      "musicTitle": "Saratoga Springs Ambience | Disney World Resort Hotel Ambience Scenescape"
+      "musicTitle": "Saratoga Springs Ambience | Disney World Resort Hotel Ambience Scenescape",
+      "start": 30,
+      "end": 90
     },
     {
       "id": "old-key-west",
@@ -766,7 +802,9 @@
         "Good's Food to Go"
       ],
       "musicyt": "PGdX_5V68No",
-      "musicTitle": "Disney's Old Key West Resort l Walt Disney World l Soundscapes"
+      "musicTitle": "Disney's Old Key West Resort l Walt Disney World l Soundscapes",
+      "start": 30,
+      "end": 90
     }
   ]
 }
