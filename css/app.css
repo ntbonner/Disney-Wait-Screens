@@ -54,7 +54,7 @@ a { color: #ffd978; }
 .st-closed { background: #5a5f80; color: #fff; }
 
 /* Parks */
-#screen-parks { display: none; flex-direction: column; gap: 8px; }
+#screen-parks { display: none; flex-direction: column; gap: 8px; overflow: hidden; }
 #screen-parks.active { display: flex; }
 #park-head { display: flex; justify-content: space-between; align-items: flex-end; min-height: 72px; }
 #pname { font-size: 52px; font-weight: 800; line-height: 1; white-space: nowrap; }
@@ -90,6 +90,7 @@ a { color: #ffd978; }
 .wt i { font-style: normal; font-weight: 700; margin-left: 4px; opacity: .85; }
 .wt.tag { letter-spacing: 1px; padding: 4px 10px; border-radius: 8px; }
 .meet { display: inline-block; background: #ff7bd0; color: #3b0030; border-radius: 6px; padding: 1px 6px; margin-right: 8px; font-weight: 800; letter-spacing: 1px; }
+.ll-tag { display: inline-block; background: #6d5efc; color: #fff; border-radius: 6px; padding: 1px 6px; margin-left: 8px; font-weight: 800; letter-spacing: .4px; }
 .g { border-left-color: #27d36b; } .g .wt { color: #52f090; }
 .y { border-left-color: #ffd23f; } .y .wt { color: #ffe070; }
 .o { border-left-color: #ff9a2e; } .o .wt { color: #ffb25a; }
@@ -209,12 +210,12 @@ a { color: #ffd978; }
 }
 .field { margin: 14px 0; }
 .field label, .lbl { display: block; font-size: 18px; letter-spacing: 2px; text-transform: uppercase; color: #ffd978; margin-bottom: 6px; }
-#set-name, #set-trip, #set-plans {
+#set-name, #set-trip, #set-plans, #set-dining {
   width: 100%; border-radius: 14px; border: 2px solid rgba(255,255,255,.3);
   background: rgba(255,255,255,.08); font-size: 28px; padding: 12px 16px; font-family: inherit;
 }
 #set-name, #set-trip { height: 64px; }
-#set-plans { resize: none; }
+#set-plans, #set-dining { resize: none; }
 .stepper button, #set-save, #set-scroll, #set-fwauto {
   height: 64px; min-width: 72px; padding: 0 22px; border-radius: 16px; border: 2px solid rgba(255,255,255,.3);
   background: rgba(255,255,255,.08); font-size: 28px; font-weight: 800;
@@ -321,3 +322,26 @@ button:focus, input:focus {
   outline-offset: 7px;
   box-shadow: 0 0 0 10px rgba(255,220,130,.4), 0 0 42px 12px rgba(255,206,90,1);
 }
+#ours {
+  background: #1c3f86; border: 2px solid #8eb6ff; border-radius: 14px; padding: 8px 16px; font-size: 22px; font-weight: 800;
+}
+#ours.next { background: #ffd978; color: #2b2100; border-color: #ffe7a8; }
+#ours small { font-weight: 700; margin-left: 10px; }
+#dining { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+#dining[hidden] { display: none; }
+#dining-note { font-size: 20px; color: #ffe08a; }
+#dining-layout { flex: 1; min-height: 0; display: flex; gap: 18px; }
+#dining-list { flex: 1; overflow: auto; }
+.dine-row {
+  display: flex; justify-content: space-between; gap: 12px; align-items: center;
+  background: rgba(255,255,255,.07); border-radius: 12px; padding: 8px 14px; margin: 4px 0; font-size: 22px; font-weight: 700;
+}
+.dine-row .st { font-size: 16px; }
+#dining-side { width: 280px; flex: 0 0 280px; }
+#dining-side p { font-size: 18px; color: #d6dcff; margin-bottom: 8px; }
+#dining-qr, #resort-qr { background: #fff; display: inline-block; border-radius: 8px; }
+#dining-qr svg, #resort-qr svg { display: block; }
+#resort-dine-row { display: flex; gap: 18px; align-items: flex-start; }
+#resort-eats { flex: 1; }
+.res-item.next { background: #ffd978; color: #2b2100; }
+.resort-note { font-size: 18px; color: #ffe08a; margin: 0 0 8px; }
