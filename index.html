@@ -59,14 +59,11 @@
     <div id="empty" hidden></div>
     <div id="ticket" hidden></div>
     <div id="dining" hidden>
-      <p id="dining-note"></p>
-      <div id="dining-layout">
-        <div id="dining-list"></div>
-        <div id="dining-side">
-          <p>Live reservation availability isn't public. Scan to check times in My Disney Experience.</p>
-          <div id="dining-qr"></div>
-        </div>
+      <div class="scan-unit">
+        <p id="dining-note">Live reservation availability isn't public. Scan to check times in My Disney Experience.</p>
+        <div id="dining-qr"></div>
       </div>
+      <div id="dining-list"></div>
     </div>
     <div id="upd"></div>
     <div id="prog"></div>
@@ -124,11 +121,11 @@
       <ul id="resort-res"></ul>
       <div id="resort-dine">
         <h3 class="resort-h">Restaurants</h3>
-        <p class="resort-note">Live reservation availability isn't public. Scan to check times in My Disney Experience.</p>
-        <div id="resort-dine-row">
-          <ul id="resort-eats"></ul>
+        <div class="scan-unit">
+          <p class="resort-note">Live reservation availability isn't public. Scan to check times in My Disney Experience.</p>
           <div id="resort-qr"></div>
         </div>
+        <ul id="resort-eats"></ul>
       </div>
       <h3 class="resort-h">Your plans</h3>
       <ul id="resort-plans"></ul>

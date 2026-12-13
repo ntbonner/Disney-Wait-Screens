@@ -93,7 +93,7 @@ Music is off until someone presses **Music** (or OK on that button). Browsers bl
 
 The **Music** button cycles Off → Loop'd → Atmospheres → Sorcerer Radio → Off. **−** and **+** on the bar, labeled **Magic Noise Level**, raise and lower the level. The same control is in Settings. Pressing either one shows **Magic Noise Level 60%** (with the current number). The same stations are buttons in Settings. Fireworks pauses every source, including a resort or park loop, and the previous music resumes when you leave that screen.
 
-**Match music to park/resort** is on by default once music is on. On the Parks screen the visible 220×220 player switches to that park’s area loop when the park changes (rotation or remote). On the Resort screen it switches to that hotel’s loop. The same video is not restarted if the park or resort did not change. Leaving those screens returns to the radio station or your own `musicyt`. If a park or resort has no verified id, the radio keeps playing. `matchmusic=0` turns matching off. `resortmusic=0` still works and means the same thing. If YouTube will not unmute without another gesture, the screen says **Press OK for park music** or **Press OK for resort music**.
+**Match music to park/resort** is on by default once music is on. On Home it plays the Magic Kingdom area loop from `home` in `data/parks.json` instead of the radio. On the Parks screen the visible 220×220 player switches to that park’s area loop when the park changes (rotation or remote). On the Resort screen it switches to that hotel’s loop. Each of those videos is a long upload. The player does not download it. `start` and `end` in the JSON are a 60-second window (30 to 90, because these files have no chapter markers). YouTube’s player starts at `start`, and when playback reaches `end` the page calls `seekTo(start)` so that minute loops. The same window is not restarted if you stay on that screen. Leaving Home, Parks, or Resort returns to the radio station or your own `musicyt`, which still plays in full. If a place has no verified id, the radio keeps playing. `matchmusic=0` turns matching off. `resortmusic=0` still works and means the same thing. If YouTube will not unmute without another gesture, the screen says **Press OK for home music**, **Press OK for park music**, or **Press OK for resort music**. Fireworks still pauses the player, and the first start is still one OK press.
 
 Headless Chrome often returns YouTube error 150 or 101 for these embeds even when oEmbed says the video allows embedding. The player stays visible and the chip says the browser blocked the loop. A normal TV browser is where playback has to be confirmed.
 
@@ -111,18 +111,21 @@ Checked from this environment on 2026-12-13: that URL redirects to `https://*.li
 
 Those addresses are the ones published by Sorcerer Radio’s own player at [srsounds.com](https://srsounds.com/wp/). Rope Drop, Seasons, Spa Day, and Mocha are further channels on that same player if you want a custom `musicurl`.
 
-YouTube music is a visible 220×220 player (above the 200×200 minimum). Nothing is drawn on top of it. It is not a hidden audio element. Set `musicyt` to a video id or a playlist id that starts with `PL` for the source used when you are not on a park or resort screen.
+YouTube music is a visible 220×220 player (above the 200×200 minimum). Nothing is drawn on top of it. It is not a hidden audio element. Set `musicyt` to a video id or a playlist id that starts with `PL` for the source used when matching is off, including on Home. That personal video is not cut to 60 seconds.
 
-Park loops live in `data/parks.json`. Each id returned HTTP 200 from `https://www.youtube.com/oembed` on 13 December 2026:
+Park and home loops live in `data/parks.json`. Each id returned HTTP 200 from `https://www.youtube.com/oembed` on 13 December 2026. Home uses the same Main Street loop as Magic Kingdom, checked again the same day: title `Main Street, U.S.A. 4 Hour Music Loop | Disney's Magic Kingdom`, id `iMcJHoTzPN4`.
 
-| Park | Video | Id |
-| --- | --- | --- |
-| Magic Kingdom | Main Street, U.S.A. 4 Hour Music Loop | `iMcJHoTzPN4` |
-| EPCOT | Epcot Entrance and World Celebration Background Music Loop | `r-0Kc_fcrp0` |
-| Hollywood Studios | Hollywood Boulevard full source audio loop | `yAJf5UxzWeY` |
-| Animal Kingdom | Oasis relaxing scenery and music | `ukrGZ5nBfI0` |
+| Place | Video | Id | Window |
+| --- | --- | --- | --- |
+| Home | Main Street, U.S.A. 4 Hour Music Loop | `iMcJHoTzPN4` | 30–90 |
+| Magic Kingdom | Main Street, U.S.A. 4 Hour Music Loop | `iMcJHoTzPN4` | 30–90 |
+| EPCOT | Epcot Entrance and World Celebration Background Music Loop | `r-0Kc_fcrp0` | 30–90 |
+| Hollywood Studios | Hollywood Boulevard full source audio loop | `yAJf5UxzWeY` | 30–90 |
+| Animal Kingdom | Oasis relaxing scenery and music | `ukrGZ5nBfI0` | 30–90 |
 
-Each resort’s `musicyt` in `data/resorts.json` was checked the same way. Titles include Contemporary (`Kkx9y9WbFRU`), Polynesian (`6L_omYO4pHY`), Grand Floridian (`sub5i5FHY_0`), Wilderness Lodge (`_9iBpr11ydA`), Fort Wilderness (`exrwQYV5gCI`), Beach Club (`zvFGN4JHsPw`), Yacht Club (`1ckl6RO97AI`), BoardWalk (`EEY-x8NsksM`), Riviera (`oAvZHUiAGW4`), Caribbean Beach (`q4GQtcvUgfA`), Pop Century (`LW0yJudTQUQ`), Art of Animation (`7sj-QLgGSDA`), Animal Kingdom Lodge (`x5_h08oUWkU`), Coronado Springs (`bC3JTQqaRjY`), All-Star Music (`gtReE4y_tbM`), Port Orleans French Quarter (`vz0TIIqyyzQ`), Port Orleans Riverside (`4EmJ-c6O68Q`), Saratoga Springs (`eAz1wAu-PSU`), and Old Key West (`PGdX_5V68No`).
+Each resort’s `musicyt` in `data/resorts.json` was checked the same way, and each one loops 30–90 seconds. Titles include Contemporary (`Kkx9y9WbFRU`), Polynesian (`6L_omYO4pHY`), Grand Floridian (`sub5i5FHY_0`), Wilderness Lodge (`_9iBpr11ydA`), Fort Wilderness (`exrwQYV5gCI`), Beach Club (`zvFGN4JHsPw`), Yacht Club (`1ckl6RO97AI`), BoardWalk (`EEY-x8NsksM`), Riviera (`oAvZHUiAGW4`), Caribbean Beach (`q4GQtcvUgfA`), Pop Century (`LW0yJudTQUQ`), Art of Animation (`7sj-QLgGSDA`), Animal Kingdom Lodge (`x5_h08oUWkU`), Coronado Springs (`bC3JTQqaRjY`), All-Star Music (`gtReE4y_tbM`), Port Orleans French Quarter (`vz0TIIqyyzQ`), Port Orleans Riverside (`4EmJ-c6O68Q`), Saratoga Springs (`eAz1wAu-PSU`), and Old Key West (`PGdX_5V68No`).
+
+On park Dining and on the resort restaurant list, the My Disney Experience QR sits in the same box as the sentence “Live reservation availability isn't public. Scan to check times in My Disney Experience.”
 
 ## Resort activities
 
@@ -168,7 +171,7 @@ Saved settings include the family name, trip date, resort, plans, park list, rot
 | `hidebar` | `0` | `1` auto-hides the menu bar after 10 seconds |
 | `music` | `off` | `radio`, `youtube`, or `off` |
 | `musicurl` | Loop'd stream | Custom HTTPS radio URL |
-| `musicyt` | empty | YouTube video id or playlist id (`PL…`) used when not matching a park or resort |
+| `musicyt` | empty | YouTube video id or playlist id (`PL…`) used when matching is off. Home, Parks, and Resort use the JSON loops instead |
 | `matchmusic` | `1` | `0` keeps the radio or your own YouTube id instead of switching with the park or resort. `resortmusic=0` is the same switch |
 | `vol` | `40` | Magic Noise Level, 0–100. The parameter name stays `vol` |
 | `parks` | `mk,epcot,hs,ak` | Parks to rotate, in order. Aliases: `magic`, `hollywood`, `dhs`, `animal`, `dak` |
