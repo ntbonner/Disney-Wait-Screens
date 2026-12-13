@@ -47,14 +47,27 @@
     <div id="picker"></div>
     <div id="modes">
       <button type="button" id="mode-board" tabindex="0" aria-pressed="true">Board</button>
+      <button type="button" id="mode-ll" tabindex="0" aria-pressed="false">Lightning Lane</button>
+      <button type="button" id="mode-dine" tabindex="0" aria-pressed="false">Dining</button>
       <button type="button" id="mode-spot" tabindex="0" aria-pressed="false">Spotlight</button>
       <button type="button" id="mode-pick" tabindex="0" hidden>Pick a ride</button>
     </div>
+    <div id="ours" hidden></div>
     <div id="strip"></div>
     <div id="stale" hidden></div>
     <div id="grid"></div>
     <div id="empty" hidden></div>
     <div id="ticket" hidden></div>
+    <div id="dining" hidden>
+      <p id="dining-note"></p>
+      <div id="dining-layout">
+        <div id="dining-list"></div>
+        <div id="dining-side">
+          <p>Live reservation availability isn't public. Scan to check times in My Disney Experience.</p>
+          <div id="dining-qr"></div>
+        </div>
+      </div>
+    </div>
     <div id="upd"></div>
     <div id="prog"></div>
   </section>
@@ -107,6 +120,16 @@
       <h2 id="resort-title" class="screen-title">Resort</h2>
       <p id="resort-disclaimer">Typical activities, check the My Disney Experience app for today's times.</p>
       <div id="resort-live"></div>
+      <h3 class="resort-h">Our reservations</h3>
+      <ul id="resort-res"></ul>
+      <div id="resort-dine">
+        <h3 class="resort-h">Restaurants</h3>
+        <p class="resort-note">Live reservation availability isn't public. Scan to check times in My Disney Experience.</p>
+        <div id="resort-dine-row">
+          <ul id="resort-eats"></ul>
+          <div id="resort-qr"></div>
+        </div>
+      </div>
       <h3 class="resort-h">Your plans</h3>
       <ul id="resort-plans"></ul>
       <h3 class="resort-h">Typical activities</h3>
@@ -147,6 +170,10 @@
           <span id="set-rot"></span>
           <button type="button" id="set-rot-plus" tabindex="0" aria-label="More seconds">+</button>
         </div>
+      </div>
+      <div class="field">
+        <label for="set-dining">Our reservations, one per line: Time | Restaurant | Park or resort</label>
+        <textarea id="set-dining" tabindex="0" rows="3" maxlength="800" placeholder="6:30 PM | 'Ohana | polynesian"></textarea>
       </div>
       <div class="field">
         <label for="set-plans">Family plans, one per line</label>

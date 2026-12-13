@@ -138,6 +138,8 @@
     if (has(Q, "resort")) resort = String(Q.resort || "").toLowerCase().replace(/[^a-z0-9-]/g, "");
     var plans = stored.plans || "";
     if (has(Q, "plans")) plans = String(Q.plans || "").replace(/\|/g, "\n");
+    var dining = stored.dining || "";
+    if (has(Q, "dining")) dining = String(Q.dining || "").replace(/;/g, "\n");
     var refreshMin = parseFloat(Q.refresh);
     if (isNaN(refreshMin)) refreshMin = 5;
     var cols = parseFloat(Q.cols);
@@ -159,6 +161,8 @@
       musicStarted: stored.musicStarted === true,
       resort: resort,
       plans: String(plans || "").slice(0, 500),
+      dining: String(dining || "").slice(0, 800),
+      ll: Q.ll === "1",
       parks: parks,
       rotate: clamp(rotate, 10, 300),
       autoscroll: autoscroll,
@@ -195,6 +199,7 @@
     if (has(Q, "vol")) patch.vol = cfg.vol;
     if (has(Q, "resort")) patch.resort = cfg.resort;
     if (has(Q, "plans")) patch.plans = cfg.plans;
+    if (has(Q, "dining")) patch.dining = cfg.dining;
     if (Object.keys(patch).length) patchStored(patch);
   })();
   function vacationLead(name) {
@@ -310,9 +315,14 @@
   /* ---------- fetching ---------- */
   function loadLive(key) {
     return getJSON(cfg.api + "/entity/" + PARKS[key].id + "/live").then(function (j) {
-      var rows = [];
+      var rows = [], ll = [], eateries = [];
       (j.liveData || []).forEach(function (e) {
-        var sq = e.queue && e.queue.STANDBY;
+        var q = e.queue || {};
+        if (e.entityType === "RESTAURANT") eateries.push({ n: e.name, s: e.status || "" });
+        if (q.RETURN_TIME || q.PAID_RETURN_TIME) {
+          ll.push({ n: e.name, kind: e.entityType, ride: e.status || "", mp: q.RETURN_TIME || null, sp: q.PAID_RETURN_TIME || null });
+        }
+        var sq = q.STANDBY;
         var w = (sq && sq.waitTime !== null && sq.waitTime !== undefined) ? sq.waitTime : null;
         var isAttr = e.entityType === "ATTRACTION";
         var isMeet = cfg.meets && e.entityType === "SHOW" && w !== null;
@@ -320,7 +330,7 @@
         if (!cfg.nowait && e.status === "OPERATING" && w === null) return;
         rows.push({ n: e.name, s: e.status || "CLOSED", w: w, m: isMeet });
       });
-      data[key] = { rows: rows, fetched: Date.now() };
+      data[key] = { rows: rows, ll: ll, eateries: eateries, fetched: Date.now() };
       return true;
     }).catch(function () { return false; });
   }
@@ -373,6 +383,30 @@
     });
   }
 
+  var menus = null;
+  var DEST_ID = "e957da41-3552-4cf6-b636-5babc5cbc4e5";
+  var DINE_URL = {
+    mk: "https://disneyworld.disney.go.com/dining/magic-kingdom/",
+    epcot: "https://disneyworld.disney.go.com/dining/epcot/",
+    hs: "https://disneyworld.disney.go.com/dining/hollywood-studios/",
+    ak: "https://disneyworld.disney.go.com/dining/animal-kingdom/"
+  };
+  function loadMenus() {
+    if (menus && Date.now() - menus.fetched < 6 * 3600000) return Promise.resolve();
+    return getJSON(cfg.api + "/entity/" + DEST_ID + "/children").then(function (j) {
+      var byId = {};
+      Object.keys(PARKS).forEach(function (k) { byId[PARKS[k].id] = k; });
+      var lists = {};
+      Object.keys(PARKS).forEach(function (k) { lists[k] = []; });
+      (j.children || []).forEach(function (c) {
+        if (c.entityType !== "RESTAURANT") return;
+        var k = byId[c.parentId];
+        if (k) lists[k].push({ n: c.name, id: c.id });
+      });
+      menus = { lists: lists, fetched: Date.now() };
+    }).catch(function () {});
+  }
+
   function refreshAll() {
     clearTimeout(refreshTimer);
     var anyOK = false;
@@ -381,7 +415,7 @@
         if (ok) anyOK = true;
         return loadSched(k);
       });
-    })).then(function () { return loadShows(); }).then(function () {
+    })).then(function () { return loadShows(); }).then(function () { return loadMenus(); }).then(function () {
       if (anyOK) { lastOK = Date.now(); failCount = 0; saveCache(); }
       else failCount++;
       var wait = anyOK ? cfg.refreshMs : Math.min(30000 * Math.pow(2, Math.max(0, failCount - 1)), 180000);
@@ -678,6 +712,29 @@
         loadSched(k).then(function () { if (screen === "resort") renderResort(); });
       }
     });
+    var resBox = $("resort-res");
+    resBox.innerHTML = "";
+    var mine = ourReservations().filter(function (item) { return resortMatches(item.place, r); });
+    var upcoming = nextReservation(mine);
+    if (!mine.length) {
+      var none = document.createElement("li");
+      none.textContent = "No reservations saved for this resort.";
+      resBox.appendChild(none);
+    }
+    mine.forEach(function (item) {
+      var li = document.createElement("li");
+      li.className = upcoming && item === upcoming ? "res-item next" : "res-item";
+      li.textContent = item.time + " · " + item.name + (upcoming && item === upcoming ? " · " + countdownLabel(item.at) : "");
+      resBox.appendChild(li);
+    });
+    var eats = $("resort-eats");
+    eats.innerHTML = "";
+    (r.restaurants || []).forEach(function (name) {
+      var li = document.createElement("li");
+      li.textContent = name;
+      eats.appendChild(li);
+    });
+    drawQr($("resort-qr"), r.diningUrl || "https://disneyworld.disney.go.com/dining/");
     var plans = $("resort-plans");
     plans.innerHTML = "";
     var lines = planLines();
@@ -775,6 +832,116 @@
     });
   }
 
+  function reservationWhen(text) {
+    var m = /(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)?/i.exec(text || "");
+    if (!m) return null;
+    var h = +m[1], min = +(m[2] || 0), ap = (m[3] || "").toLowerCase().replace(/\./g, "");
+    if (!ap && h > 23) return null;
+    if (ap === "pm" && h < 12) h += 12;
+    if (ap === "am" && h === 12) h = 0;
+    if (!ap && h <= 23) { /* 24-hour or ambiguous; keep the hour */ }
+    if (h > 23 || min > 59) return null;
+    var d = local(Date.now());
+    var offset = ZONE.std + (isDST(Date.now()) ? 1 : 0);
+    return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), h, min) - offset * 3600000;
+  }
+  function ourReservations() {
+    return String(cfg.dining || "").split(/\n|;/).map(function (line) {
+      var parts = line.split("|").map(function (s) { return s.replace(/^\s+|\s+$/g, ""); });
+      if (!parts[1]) return null;
+      return { time: parts[0] || "", name: parts[1], place: parts[2] || "", at: reservationWhen(parts[0] || "") };
+    }).filter(Boolean);
+  }
+  function placeMatches(place, key) {
+    var raw = String(place || "").toLowerCase();
+    var flat = raw.replace(/[^a-z0-9]/g, "");
+    var alias = { magickingdom: "mk", magic: "mk", mk: "mk", epcot: "epcot", hollywoodstudios: "hs", hollywood: "hs", dhs: "hs", studios: "hs", animalkingdom: "ak", animal: "ak", dak: "ak", ak: "ak" };
+    if (alias[flat] === key) return true;
+    return raw.indexOf(PARKS[key].name.toLowerCase()) >= 0;
+  }
+  function resortMatches(place, resort) {
+    if (!resort) return false;
+    var raw = String(place || "").toLowerCase();
+    var flat = raw.replace(/[^a-z0-9]/g, "");
+    var id = resort.id.replace(/-/g, "");
+    if (flat === id || raw === resort.id) return true;
+    var name = resort.name.toLowerCase().replace(/^disney's\s+/, "");
+    return raw.length > 3 && (name.indexOf(raw) >= 0 || raw.indexOf(name) >= 0);
+  }
+  function nextReservation(list) {
+    var now = Date.now(), best = null;
+    list.forEach(function (r) {
+      if (r.at && r.at >= now - 20 * 60000 && (!best || r.at < best.at)) best = r;
+    });
+    return best;
+  }
+  function countdownLabel(at) {
+    if (!at) return "";
+    var ms = at - Date.now();
+    if (ms < 0) return "started";
+    var min = Math.round(ms / 60000);
+    if (min < 60) return "in " + Math.max(1, min) + " min";
+    var h = Math.floor(min / 60), m = min % 60;
+    return "in " + h + " hr" + (h === 1 ? "" : "s") + (m ? " " + m + " min" : "");
+  }
+  function paintOurs(el, list) {
+    if (!el) return;
+    var next = nextReservation(list);
+    if (!list.length) { el.hidden = true; el.innerHTML = ""; return; }
+    el.hidden = false;
+    var top = next || list[0];
+    el.className = next ? "next" : "";
+    el.innerHTML = "Our reservation: " + esc(top.time + " · " + top.name) + (next ? " <small>" + esc(countdownLabel(next.at)) + "</small>" : "");
+  }
+  function drawQr(el, text) {
+    if (!el) return;
+    el.innerHTML = "";
+    try {
+      if (typeof qrcode !== "function") return;
+      var code = qrcode(0, "M");
+      code.addData(text);
+      code.make();
+      el.innerHTML = code.createSvgTag(3, 2);
+    } catch (e) {}
+  }
+  function llState(state) {
+    var s = String(state || "").toUpperCase();
+    if (s === "AVAILABLE") return { label: "Available", cls: "g" };
+    if (s === "TEMPORARILY_FULL" || s === "TEMP_FULL" || s === "FULL") return { label: "Temporarily full", cls: "y" };
+    if (s === "FINISHED") return { label: "Finished", cls: "cl" };
+    return { label: state || "—", cls: "op" };
+  }
+  function llRank(state) {
+    var s = String(state || "").toUpperCase();
+    if (s === "AVAILABLE") return 0;
+    if (s === "TEMPORARILY_FULL" || s === "TEMP_FULL" || s === "FULL") return 1;
+    if (s === "FINISHED") return 3;
+    return 2;
+  }
+  function llWindow(q) {
+    if (!q || !q.returnStart) return "";
+    var end = q.returnEnd ? "–" + tmPlain(parseISO(q.returnEnd)) : "";
+    return tmPlain(parseISO(q.returnStart)) + end;
+  }
+  function llEntries(key) {
+    var d = data[key];
+    if (!d || !d.ll) return [];
+    var out = [];
+    d.ll.forEach(function (r) {
+      if (r.mp) out.push({ n: r.n, product: "Multi Pass", q: r.mp });
+      if (r.sp) out.push({ n: r.n, product: "Single Pass", q: r.sp });
+    });
+    out.sort(function (a, b) {
+      var ra = llRank(a.q.state), rb = llRank(b.q.state);
+      if (ra !== rb) return ra - rb;
+      var as = a.q.returnStart ? parseISO(a.q.returnStart) : Infinity;
+      var bs = b.q.returnStart ? parseISO(b.q.returnStart) : Infinity;
+      if (as !== bs) return as - bs;
+      return a.n < b.n ? -1 : a.n > b.n ? 1 : 0;
+    });
+    return out;
+  }
+
   function renderBoard(resetTimer, attempt) {
     if (screen !== "parks") return;
     ensurePicker();
@@ -789,25 +956,39 @@
       b.setAttribute("aria-current", b.getAttribute("data-park") === key ? "true" : "false");
     });
     $("mode-board").setAttribute("aria-pressed", mode === "board" ? "true" : "false");
+    $("mode-ll").setAttribute("aria-pressed", mode === "ll" ? "true" : "false");
+    $("mode-dine").setAttribute("aria-pressed", mode === "dining" ? "true" : "false");
     $("mode-spot").setAttribute("aria-pressed", mode === "spot" ? "true" : "false");
     $("mode-pick").hidden = mode !== "spot";
+    paintOurs($("ours"), ourReservations().filter(function (r) { return placeMatches(r.place, key); }));
 
     if (mode === "spot") {
       grid.style.display = "none";
+      $("dining").hidden = true;
       $("strip").style.display = "none";
       $("empty").hidden = true;
       $("stale").hidden = true;
       $("ticket").hidden = false;
       renderTicket();
+    } else if (mode === "dining") {
+      grid.style.display = "none";
+      $("ticket").hidden = true;
+      $("strip").style.display = "none";
+      $("empty").hidden = true;
+      $("stale").hidden = true;
+      $("dining").hidden = false;
+      paintDining(key);
     } else {
       $("ticket").hidden = true;
+      $("dining").hidden = true;
       $("strip").style.display = "block";
       grid.style.display = "block";
       if (grid.clientHeight < 40 && (attempt || 0) < 6) {
         requestAnimationFrame(function () { renderBoard(resetTimer, (attempt || 0) + 1); });
         return;
       }
-      paintGrid(key);
+      if (mode === "ll") paintLightning(key);
+      else paintGrid(key);
     }
     var paused = !cfg.autoscroll || userPaused;
     $("upd").textContent = (lastOK ? "Updated " + tmPlain(lastOK) + " " + zoneAbbr() : "Waiting for data…") + (paused ? "  ·  Rotation paused" : "");
@@ -872,6 +1053,80 @@
     if (sum.top && sum.top.w > 0) h += '<span class="sep">|</span>Longest <b>' + esc(sum.top.n) + " " + sum.top.w + " min</b>";
     if (pages > 1) h += '<span class="sep">|</span>Page ' + (page + 1) + " of " + pages;
     $("strip").innerHTML = h;
+  }
+
+  function paintLightning(key) {
+    var entries = llEntries(key), grid = $("grid"), emptyEl = $("empty");
+    $("stale").hidden = true;
+    if (!data[key]) {
+      grid.style.display = "none";
+      emptyEl.hidden = false;
+      emptyEl.innerHTML = '<div class="spin"></div>Loading Lightning Lane…';
+      $("strip").textContent = "";
+      return;
+    }
+    emptyEl.hidden = true;
+    grid.style.display = "block";
+    var avail = entries.filter(function (e) { return String(e.q.state).toUpperCase() === "AVAILABLE"; }).length;
+    $("strip").innerHTML = "<b>" + avail + "</b> return windows open · " + entries.length + " Lightning Lane listings · Multi Pass and Single Pass";
+    var gridH = grid.clientHeight || 520;
+    var gridW = grid.clientWidth || 1800;
+    var cols = entries.length > 18 ? 2 : 1;
+    var GAP_X = 18, GAP_Y = 6;
+    var maxRows = rowsThatFit(gridH);
+    var per = maxRows * cols;
+    var pages = Math.max(1, Math.ceil(entries.length / per) || 1);
+    if (page >= pages) page = 0;
+    var slice = entries.slice(page * per, page * per + per);
+    var nrows = Math.max(1, Math.min(maxRows, Math.ceil(slice.length / cols) || 1));
+    var rh = Math.floor((gridH - nrows * GAP_Y) / nrows);
+    if (rh > 72) rh = 72;
+    if (rh < 40) rh = 40;
+    var colW = Math.floor((gridW - (cols - 1) * GAP_X) / cols);
+    var html = "";
+    for (var i = 0; i < slice.length; i++) {
+      var e = slice[i];
+      var st = llState(e.q.state);
+      var win = llWindow(e.q);
+      var price = e.q.price && e.q.price.formatted ? e.q.price.formatted : "";
+      var right = win || st.label;
+      if (price) right = (win ? win + " · " : "") + price;
+      if (!win) right = st.label + (price ? " · " + price : "");
+      var col = Math.floor(i / nrows), r = i % nrows;
+      html += '<div class="row ' + st.cls + '" style="left:' + (col * (colW + GAP_X)) + 'px;top:' + (r * (rh + GAP_Y)) + 'px;width:' + colW + 'px;height:' + rh + 'px">' +
+        '<div class="nm" style="width:' + Math.floor(colW * 0.62) + 'px;height:' + rh + 'px;line-height:' + rh + 'px;font-size:' + Math.round(rh * 0.36) + 'px">' +
+        esc(e.n) + ' <span class="ll-tag">' + esc(e.product) + '</span></div>' +
+        '<div class="wt" style="font-size:' + Math.round(rh * 0.32) + 'px">' + esc(right) + '</div></div>';
+    }
+    grid.innerHTML = html || "";
+    if (pages > 1) $("strip").innerHTML += " · Page " + (page + 1) + " of " + pages;
+  }
+  function paintDining(key) {
+    var list = $("dining-list");
+    var note = $("dining-note");
+    note.textContent = "Live reservation availability isn't public. Scan to check times in My Disney Experience.";
+    var liveMap = {};
+    ((data[key] && data[key].eateries) || []).forEach(function (e) { liveMap[e.n] = e.s; });
+    var names = (menus && menus.lists && menus.lists[key]) ? menus.lists[key].map(function (e) { return e.n; }) : Object.keys(liveMap);
+    if (!names.length) names = Object.keys(liveMap);
+    names = names.slice().sort(function (a, b) {
+      var rank = function (n) { var s = liveMap[n]; return s === "OPERATING" ? 0 : s ? 1 : 2; };
+      var ra = rank(a), rb = rank(b);
+      if (ra !== rb) return ra - rb;
+      return a < b ? -1 : a > b ? 1 : 0;
+    });
+    list.innerHTML = "";
+    if (!names.length) {
+      list.innerHTML = "<p>Restaurant list is still loading.</p>";
+    }
+    names.forEach(function (n) {
+      var row = document.createElement("div");
+      row.className = "dine-row";
+      var st = liveMap[n] ? (liveMap[n] === "OPERATING" ? "Open" : liveMap[n] === "CLOSED" ? "Closed" : liveMap[n]) : "";
+      row.innerHTML = "<span>" + esc(n) + "</span>" + (st ? '<span class="st ' + (st === "Open" ? "st-open" : "st-closed") + '">' + esc(st) + "</span>" : "");
+      list.appendChild(row);
+    });
+    drawQr($("dining-qr"), DINE_URL[key] || "https://disneyworld.disney.go.com/dining/");
   }
 
   function renderTicket() {
@@ -1015,7 +1270,21 @@
 
   function go(delta) {
     slideStart = Date.now();
+    if (cfg.ll && mode === "ll") {
+      var prevLl = pi;
+      if (delta > 0) { pi = (pi + 1) % keys.length; page = 0; mode = "board"; }
+      else { mode = "board"; page = Math.max(0, pagesFor(keys[pi]) - 1); }
+      var applyLl = function () { renderBoard(true); };
+      if (pi !== prevLl) doorsThen(applyLl);
+      else applyLl();
+      return;
+    }
     var pages = pagesFor(keys[pi]);
+    if (delta > 0 && cfg.ll && mode === "board" && page + 1 >= pages) {
+      mode = "ll";
+      renderBoard(true);
+      return;
+    }
     var prev = pi;
     if (delta > 0) {
       if (page + 1 < pages) page++;
@@ -1035,7 +1304,10 @@
 
   function rotationPaused() {
     if (!cfg.autoscroll || userPaused) return true;
-    if (screen !== "parks" || mode !== "board") return true;
+    if (screen !== "parks") return true;
+    if (mode === "dining" || mode === "spot") return true;
+    if (mode === "ll" && !cfg.ll) return true;
+    if (mode !== "board" && mode !== "ll") return true;
     if (cfg.hidebar && !$("stage").classList.contains("hud-hide")) return true;
     if (overlayOpen) return true;
     if (!$("preshow").hidden) return true;
@@ -1668,7 +1940,8 @@
       cfg.name = $("set-name").value.replace(/^\s+|\s+$/g, "").slice(0, 40);
     }
     if ($("set-plans")) cfg.plans = $("set-plans").value.slice(0, 500);
-    patchStored({ name: cfg.name, trip: cfg.trip, plans: cfg.plans });
+    if ($("set-dining")) cfg.dining = $("set-dining").value.slice(0, 800);
+    patchStored({ name: cfg.name, trip: cfg.trip, plans: cfg.plans, dining: cfg.dining });
     renderChrome();
     renderHome();
     renderCountdown();
@@ -1698,6 +1971,10 @@
     u.searchParams.delete("demo");
     if (cfg.plans) u.searchParams.set("plans", cfg.plans.split(/\n/).join("|"));
     else u.searchParams.delete("plans");
+    if (cfg.dining) u.searchParams.set("dining", cfg.dining.split(/\n/).join(";"));
+    else u.searchParams.delete("dining");
+    if (cfg.ll) u.searchParams.set("ll", "1");
+    else u.searchParams.delete("ll");
     return u.toString();
   }
   function updateShare() {
@@ -1720,6 +1997,7 @@
     $("set-name").value = cfg.name;
     $("set-trip").value = cfg.trip;
     $("set-plans").value = cfg.plans || "";
+    $("set-dining").value = cfg.dining || "";
     paintTripParts();
     draftRotate = cfg.rotate;
     $("set-rot").textContent = String(draftRotate);
@@ -1786,6 +2064,7 @@
     cfg.name = $("set-name").value.replace(/^\s+|\s+$/g, "").slice(0, 40);
     cfg.trip = trip;
     cfg.plans = $("set-plans").value.slice(0, 500);
+    cfg.dining = $("set-dining").value.slice(0, 800);
     cfg.parks = parks;
     cfg.rotate = draftRotate;
     cfg.autoscroll = $("set-scroll").getAttribute("aria-pressed") === "true";
@@ -1795,7 +2074,7 @@
     if (pi >= keys.length) pi = 0;
     page = 0;
     var ok = patchStored({
-      name: cfg.name, trip: cfg.trip, plans: cfg.plans, parks: cfg.parks, rotate: cfg.rotate,
+      name: cfg.name, trip: cfg.trip, plans: cfg.plans, dining: cfg.dining, parks: cfg.parks, rotate: cfg.rotate,
       autoscroll: cfg.autoscroll, fwauto: cfg.fwauto, hidebar: cfg.hidebar,
       music: cfg.music, musicPref: cfg.musicPref, musicStation: cfg.musicStation,
       musicUrl: cfg.musicUrl, musicyt: cfg.musicyt, vol: cfg.vol, musicStarted: cfg.musicStarted,
@@ -2052,6 +2331,9 @@
       }
     });
     $("set-plans").addEventListener("change", function () { commitIdentity(false); });
+    $("set-dining").addEventListener("change", function () { commitIdentity(false); });
+    $("mode-ll").addEventListener("click", function () { mode = "ll"; page = 0; renderBoard(true); });
+    $("mode-dine").addEventListener("click", function () { mode = "dining"; renderBoard(false); });
     $("trip-m-minus").addEventListener("click", function () { shiftTrip("m", -1); });
     $("trip-m-plus").addEventListener("click", function () { shiftTrip("m", 1); });
     $("trip-d-minus").addEventListener("click", function () { shiftTrip("d", -1); });
@@ -2146,7 +2428,22 @@
     setInterval(function () {
       renderChrome();
       if (screen === "countdown") renderCountdown();
-      if (screen === "parks") renderHours(keys[pi]);
+      if (screen === "parks") {
+        renderHours(keys[pi]);
+        paintOurs($("ours"), ourReservations().filter(function (r) { return placeMatches(r.place, keys[pi]); }));
+      }
+      if (screen === "resort") {
+        var rr = currentResort();
+        var box = $("resort-res");
+        if (rr && box && box.querySelector(".next")) {
+          var mine = ourReservations().filter(function (item) { return resortMatches(item.place, rr); });
+          var up = nextReservation(mine);
+          if (up) {
+            var el = box.querySelector(".next");
+            if (el) el.textContent = up.time + " · " + up.name + " · " + countdownLabel(up.at);
+          }
+        }
+      }
     }, 1000);
     setInterval(function () {
       if (rotationPaused()) { slideStart += 250; }
