@@ -32,6 +32,7 @@
       <div id="home-show"></div>
       <div id="home-trip"></div>
     </div>
+    <div id="home-plans" hidden></div>
     <div id="home-cards"></div>
   </section>
 
@@ -108,6 +109,7 @@
       <div id="count-date"></div>
       <button type="button" id="count-edit" tabindex="0">Edit trip date</button>
     </div>
+    <div id="trip-plans" aria-label="Trip plans"></div>
   </section>
 
   <section id="screen-resort" class="screen" aria-label="Resort">
@@ -168,13 +170,36 @@
           <button type="button" id="set-rot-plus" tabindex="0" aria-label="More seconds">+</button>
         </div>
       </div>
-      <div class="field">
-        <label for="set-dining">Our reservations, one per line: Time | Restaurant | Park or resort</label>
-        <textarea id="set-dining" tabindex="0" rows="3" maxlength="800" placeholder="6:30 PM | 'Ohana | polynesian"></textarea>
-      </div>
-      <div class="field">
-        <label for="set-plans">Family plans, one per line</label>
-        <textarea id="set-plans" tabindex="0" rows="3" maxlength="500" placeholder="Dinner at 'Ohana 6:30"></textarea>
+      <div class="field" id="plan-editor">
+        <span class="lbl" id="plan-editor-label">Add a plan</span>
+        <div class="plan-row">
+          <span class="plan-k">Date</span>
+          <button type="button" id="plan-date" data-step="date" tabindex="0" aria-label="Plan date. Left and right change the day">Mon, Mar 15</button>
+          <input id="plan-date-input" type="date" tabindex="0" aria-label="Plan date" enterkeyhint="done">
+        </div>
+        <div class="plan-row">
+          <span class="plan-k">Time</span>
+          <button type="button" id="plan-hour" data-step="hour" tabindex="0" aria-label="Hour. Left and right change it">6</button>
+          <button type="button" id="plan-minute" data-step="minute" tabindex="0" aria-label="Minute. Left and right change it by 5">:00</button>
+          <button type="button" id="plan-ampm" data-step="ampm" tabindex="0" aria-label="AM or PM">AM</button>
+          <button type="button" id="plan-allday" tabindex="0" aria-pressed="false">All day</button>
+        </div>
+        <div class="plan-row" id="plan-types" role="group" aria-label="Plan type"></div>
+        <div class="plan-row" id="plan-where-row">
+          <span class="plan-k">Where</span>
+          <button type="button" id="plan-where-group" data-step="group" tabindex="0" hidden>Magic Kingdom</button>
+          <button type="button" id="plan-where" data-step="where" tabindex="0">Magic Kingdom</button>
+        </div>
+        <div class="plan-row">
+          <label class="plan-k" for="plan-note">Note</label>
+          <input id="plan-note" tabindex="0" type="text" maxlength="80" placeholder="Be Our Guest, party of 4" enterkeyhint="done" autocomplete="off">
+        </div>
+        <div class="plan-row">
+          <button type="button" id="plan-add" tabindex="0">Add plan</button>
+          <button type="button" id="plan-cancel" tabindex="0" hidden>Cancel</button>
+        </div>
+        <span class="lbl">Saved plans</span>
+        <div id="plan-list"></div>
       </div>
       <div class="field inline">
         <button type="button" id="set-scroll" tabindex="0" aria-pressed="true">Autoscroll</button>
@@ -209,7 +234,7 @@
         <p id="share-url" class="share-url"></p>
         <div id="share-qr"></div>
       </div>
-      <p class="fine">A link with <span class="mono">name</span> and <span class="mono">trip</span> overrides this TV, then is saved here. Up and Down leave a text field. OK opens the on-screen keyboard. Done or Enter saves the name and date.</p>
+      <p class="fine">A link with <span class="mono">name</span> and <span class="mono">trip</span> overrides this TV, then is saved here. Up and Down leave a text field. OK opens the on-screen keyboard. Done or Enter saves the name, the trip date, or the plan note. Left and Right change a plan’s date, time, and place.</p>
     </div>
   </section>
 
