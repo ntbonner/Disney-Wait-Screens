@@ -1,0 +1,21 @@
+{
+  "note": "Park-wide area loops. Each musicyt was checked with YouTube oEmbed (HTTP 200 means the video allows embedding). Edit the ids if a video is taken down.",
+  "parks": {
+    "mk": {
+      "musicyt": "iMcJHoTzPN4",
+      "musicTitle": "Main Street, U.S.A. 4 Hour Music Loop | Disney's Magic Kingdom"
+    },
+    "epcot": {
+      "musicyt": "r-0Kc_fcrp0",
+      "musicTitle": "Epcot Entrance and World Celebration Background Music Loop (Feat. Pinar Toprak)"
+    },
+    "hs": {
+      "musicyt": "yAJf5UxzWeY",
+      "musicTitle": "Hollywood Boulevard | Full Source Audio Loop | Disney's Hollywood Studios"
+    },
+    "ak": {
+      "musicyt": "ukrGZ5nBfI0",
+      "musicTitle": "Disney's Animal Kingdom Oasis | Relaxing Scenery & Music in 4K"
+    }
+  }
+}

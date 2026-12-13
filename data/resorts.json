@@ -39,7 +39,9 @@
         "Steakhouse 71",
         "California Grill",
         "Contempo Cafe"
-      ]
+      ],
+      "musicyt": "Kkx9y9WbFRU",
+      "musicTitle": "Disney's Contemporary Resort music loop"
     },
     {
       "id": "polynesian",
@@ -79,7 +81,9 @@
         "Kona Cafe",
         "Capt. Cook's",
         "Trader Sam's Grog Grotto"
-      ]
+      ],
+      "musicyt": "6L_omYO4pHY",
+      "musicTitle": "Disney's Polynesian Village Resort Music Loop (100% accurate!)"
     },
     {
       "id": "grand-floridian",
@@ -119,7 +123,9 @@
         "Citricos",
         "Narcoossee's",
         "Grand Floridian Cafe"
-      ]
+      ],
+      "musicyt": "sub5i5FHY_0",
+      "musicTitle": "Disney's Grand Floridian Resort Music Loop"
     },
     {
       "id": "wilderness-lodge",
@@ -157,7 +163,9 @@
         "Whispering Canyon Cafe",
         "Story Book Dining at Artist Point",
         "Geyser Point Bar & Grill"
-      ]
+      ],
+      "musicyt": "_9iBpr11ydA",
+      "musicTitle": "Disney's Wilderness Lodge Resort Background Music - Walt Disney World"
     },
     {
       "id": "fort-wilderness",
@@ -199,7 +207,9 @@
       "restaurants": [
         "Trail's End Restaurant",
         "Crockett's Tavern"
-      ]
+      ],
+      "musicyt": "exrwQYV5gCI",
+      "musicTitle": "Disney Fort Wilderness Pioneer Hall background music"
     },
     {
       "id": "beach-club",
@@ -238,7 +248,9 @@
         "Cape May Cafe",
         "Beaches & Cream Soda Shop",
         "Beach Club Marketplace"
-      ]
+      ],
+      "musicyt": "zvFGN4JHsPw",
+      "musicTitle": "Disney's Beach Club Resort Area Music & Ambience"
     },
     {
       "id": "yacht-club",
@@ -277,7 +289,9 @@
         "Ale & Compass Restaurant",
         "Yachtsman Steakhouse",
         "Crew's Cup Lounge"
-      ]
+      ],
+      "musicyt": "1ckl6RO97AI",
+      "musicTitle": "Disney's Yacht Club Resort at Walt Disney World Inspired Ambience and Background Music"
     },
     {
       "id": "boardwalk",
@@ -316,7 +330,9 @@
         "Flying Fish",
         "Trattoria al Forno",
         "BoardWalk Deli"
-      ]
+      ],
+      "musicyt": "EEY-x8NsksM",
+      "musicTitle": "Disney's BoardWalk Resort Background Music - Walt Disney World"
     },
     {
       "id": "riviera",
@@ -350,7 +366,9 @@
         "Topolino's Terrace",
         "Le Petit Cafe",
         "Bar Riva"
-      ]
+      ],
+      "musicyt": "oAvZHUiAGW4",
+      "musicTitle": "Disney's Riviera Resort Lobby Background Music - Walt Disney World"
     },
     {
       "id": "caribbean-beach",
@@ -389,7 +407,9 @@
         "Sebastian's Bistro",
         "Centertown Market",
         "Banana Cabana"
-      ]
+      ],
+      "musicyt": "q4GQtcvUgfA",
+      "musicTitle": "Disney's Caribbean Beach Resort Exterior Background Music"
     },
     {
       "id": "pop-century",
@@ -421,7 +441,9 @@
       "diningUrl": "https://disneyworld.disney.go.com/dining/",
       "restaurants": [
         "Everything POP Shopping & Dining"
-      ]
+      ],
+      "musicyt": "LW0yJudTQUQ",
+      "musicTitle": "Disney's Pop Century Resort Music Loop 2021 Present"
     },
     {
       "id": "art-of-animation",
@@ -453,7 +475,9 @@
       "diningUrl": "https://disneyworld.disney.go.com/dining/",
       "restaurants": [
         "Landscape of Flavors"
-      ]
+      ],
+      "musicyt": "7sj-QLgGSDA",
+      "musicTitle": "Animation Hall Background Music - Walt Disney World"
     },
     {
       "id": "animal-kingdom-lodge",
@@ -492,7 +516,9 @@
         "Jiko — The Cooking Place",
         "Sanaa",
         "The Mara"
-      ]
+      ],
+      "musicyt": "x5_h08oUWkU",
+      "musicTitle": "Animal Kingdom Lodge Music Loop"
     },
     {
       "id": "coronado-springs",
@@ -530,7 +556,9 @@
         "Toledo — Tapas, Steak & Seafood",
         "Three Bridges Bar & Grill",
         "El Mercado de Coronado"
-      ]
+      ],
+      "musicyt": "bC3JTQqaRjY",
+      "musicTitle": "Disney's Coronado Springs Resort Background Music - Walt Disney World"
     },
     {
       "id": "all-star",
@@ -563,7 +591,9 @@
         "World Premiere Food Court",
         "Intermission Food Court",
         "End Zone Food Court"
-      ]
+      ],
+      "musicyt": "gtReE4y_tbM",
+      "musicTitle": "Disney's All Star Music Resort Inspired Ambience and Background Music"
     },
     {
       "id": "port-orleans-french-quarter",
@@ -598,7 +628,9 @@
       "restaurants": [
         "Sassagoula Floatworks and Food Factory",
         "Scat Cat's Club"
-      ]
+      ],
+      "musicyt": "vz0TIIqyyzQ",
+      "musicTitle": "Disney's Port Orleans Resort – French Quarter Inspired Ambience and Background"
     },
     {
       "id": "port-orleans-riverside",
@@ -642,7 +674,9 @@
       "diningUrl": "https://disneyworld.disney.go.com/dining/",
       "restaurants": [
         "Boatwright's Dining Hall"
-      ]
+      ],
+      "musicyt": "4EmJ-c6O68Q",
+      "musicTitle": "Port Orleans Riverside | Relaxing Jazz Music"
     },
     {
       "id": "saratoga-springs",
@@ -688,7 +722,9 @@
         "The Turf Club Bar and Grill",
         "The Artist's Palette",
         "The Paddock Grill"
-      ]
+      ],
+      "musicyt": "eAz1wAu-PSU",
+      "musicTitle": "Saratoga Springs Ambience | Disney World Resort Hotel Ambience Scenescape"
     },
     {
       "id": "old-key-west",
@@ -728,7 +764,9 @@
       "restaurants": [
         "Olivia's Cafe",
         "Good's Food to Go"
-      ]
+      ],
+      "musicyt": "PGdX_5V68No",
+      "musicTitle": "Disney's Old Key West Resort l Walt Disney World l Soundscapes"
     }
   ]
 }
