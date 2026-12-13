@@ -1,0 +1,269 @@
+{
+  "note": "Typical recurring activities, not a live calendar. Edit this file to update the lists. Times change; check My Disney Experience for today.",
+  "resorts": [
+    {
+      "id": "contemporary",
+      "name": "Disney's Contemporary Resort",
+      "area": "Magic Kingdom",
+      "accent": "#5b8cff",
+      "parks": ["mk", "epcot"],
+      "transport": "Monorail to Magic Kingdom and EPCOT. Walkway and boats to Magic Kingdom. Boats to Wilderness Lodge and Fort Wilderness.",
+      "activities": [
+        {"name": "Movie Under the Stars", "where": "Pool deck", "when": "Evenings, weather permitting"},
+        {"name": "Poolside activities", "where": "Main pool", "when": "Afternoons"},
+        {"name": "Bay Lake marina rentals", "where": "Marina", "when": "Daytime"},
+        {"name": "Electrical Water Pageant viewing", "where": "Bay Lake dock", "when": "Evenings"}
+      ]
+    },
+    {
+      "id": "polynesian",
+      "name": "Disney's Polynesian Village Resort",
+      "area": "Magic Kingdom",
+      "accent": "#e07a3d",
+      "parks": ["mk", "epcot"],
+      "transport": "Monorail to Magic Kingdom and EPCOT. Boats to Magic Kingdom. Walking path to the Transportation and Ticket Center.",
+      "activities": [
+        {"name": "Movie Under the Stars", "where": "Beach", "when": "Evenings, weather permitting"},
+        {"name": "Beach campfire", "where": "Beach", "when": "Evenings"},
+        {"name": "Torch lighting", "where": "Great Ceremonial House", "when": "Early evening"},
+        {"name": "Boat and canoe rentals", "where": "Marina", "when": "Daytime"}
+      ]
+    },
+    {
+      "id": "grand-floridian",
+      "name": "Disney's Grand Floridian Resort & Spa",
+      "area": "Magic Kingdom",
+      "accent": "#f0d78c",
+      "parks": ["mk", "epcot"],
+      "transport": "Monorail to Magic Kingdom and EPCOT. Boats to Magic Kingdom.",
+      "activities": [
+        {"name": "Movie Under the Stars", "where": "Courtyard or beach", "when": "Evenings, weather permitting"},
+        {"name": "Poolside activities", "where": "Beach Pool", "when": "Afternoons"},
+        {"name": "Marina boat rentals", "where": "Marina", "when": "Daytime"},
+        {"name": "Electrical Water Pageant viewing", "where": "Resort dock", "when": "Evenings"}
+      ]
+    },
+    {
+      "id": "wilderness-lodge",
+      "name": "Disney's Wilderness Lodge",
+      "area": "Magic Kingdom",
+      "accent": "#c4784a",
+      "parks": ["mk"],
+      "transport": "Boats to Magic Kingdom, Contemporary, and Fort Wilderness. Buses to the theme parks.",
+      "activities": [
+        {"name": "Campfire and movie", "where": "Courtyard", "when": "Evenings"},
+        {"name": "Poolside activities", "where": "Boulder Ridge pool", "when": "Afternoons"},
+        {"name": "Bike rentals", "where": "Leisure activities", "when": "Daytime"},
+        {"name": "Fishing excursions", "where": "Bay Lake", "when": "Mornings, when offered"}
+      ]
+    },
+    {
+      "id": "fort-wilderness",
+      "name": "Disney's Fort Wilderness Resort",
+      "area": "Magic Kingdom",
+      "accent": "#6a8f4e",
+      "parks": ["mk"],
+      "transport": "Boats to Magic Kingdom. Buses to the theme parks. Internal buses around the campground.",
+      "activities": [
+        {"name": "Campfire sing-along", "where": "Meadow", "when": "Evenings, when offered"},
+        {"name": "Movie Under the Stars", "where": "Meadow", "when": "Evenings"},
+        {"name": "Wagon rides", "where": "Campground", "when": "Daytime and evening"},
+        {"name": "Archery and trail rides", "where": "Tri-Circle-D", "when": "Daytime, when offered"},
+        {"name": "Canoe and bike rentals", "where": "Bike Barn", "when": "Daytime"}
+      ]
+    },
+    {
+      "id": "beach-club",
+      "name": "Disney's Beach Club Resort",
+      "area": "EPCOT",
+      "accent": "#3db7c9",
+      "parks": ["epcot", "hs"],
+      "transport": "Walk or boat to EPCOT International Gateway. Boat or Skyliner to Hollywood Studios. Buses to Magic Kingdom and Animal Kingdom.",
+      "activities": [
+        {"name": "Movie Under the Stars", "where": "Stormalong Bay lawn", "when": "Evenings, weather permitting"},
+        {"name": "Pool games", "where": "Stormalong Bay", "when": "Afternoons"},
+        {"name": "Campfire", "where": "Beach", "when": "Evenings"},
+        {"name": "Marina rentals", "where": "Crescent Lake marina", "when": "Daytime"}
+      ]
+    },
+    {
+      "id": "yacht-club",
+      "name": "Disney's Yacht Club Resort",
+      "area": "EPCOT",
+      "accent": "#7f93b0",
+      "parks": ["epcot", "hs"],
+      "transport": "Walk or boat to EPCOT International Gateway. Boat or Skyliner to Hollywood Studios. Buses to Magic Kingdom and Animal Kingdom. Shares Stormalong Bay with Beach Club.",
+      "activities": [
+        {"name": "Movie Under the Stars", "where": "Shared lawn with Beach Club", "when": "Evenings, weather permitting"},
+        {"name": "Pool games", "where": "Stormalong Bay", "when": "Afternoons"},
+        {"name": "Campfire", "where": "Beach", "when": "Evenings"},
+        {"name": "Marina rentals", "where": "Crescent Lake marina", "when": "Daytime"}
+      ]
+    },
+    {
+      "id": "boardwalk",
+      "name": "Disney's BoardWalk Inn",
+      "area": "EPCOT",
+      "accent": "#d4a24e",
+      "parks": ["epcot", "hs"],
+      "transport": "Walk to EPCOT International Gateway. Boat or Skyliner to Hollywood Studios. Buses to Magic Kingdom and Animal Kingdom.",
+      "activities": [
+        {"name": "BoardWalk atmosphere and street performers", "where": "BoardWalk promenade", "when": "Afternoons and evenings"},
+        {"name": "Surrey bike rentals", "where": "BoardWalk", "when": "Daytime"},
+        {"name": "Movie Under the Stars", "where": "Quiet pool lawn", "when": "Evenings, when offered"},
+        {"name": "Poolside activities", "where": "Luna Park", "when": "Afternoons"}
+      ]
+    },
+    {
+      "id": "riviera",
+      "name": "Disney's Riviera Resort",
+      "area": "EPCOT / Skyliner",
+      "accent": "#d98b73",
+      "parks": ["epcot", "hs"],
+      "transport": "Skyliner to EPCOT and Hollywood Studios. Buses to Magic Kingdom and Animal Kingdom.",
+      "activities": [
+        {"name": "Movie Under the Stars", "where": "Pool deck", "when": "Evenings, weather permitting"},
+        {"name": "Poolside activities", "where": "Riviera Pool", "when": "Afternoons"},
+        {"name": "Skyliner viewing", "where": "Resort station", "when": "All day"}
+      ]
+    },
+    {
+      "id": "caribbean-beach",
+      "name": "Disney's Caribbean Beach Resort",
+      "area": "Skyliner",
+      "accent": "#2f9e8f",
+      "parks": ["epcot", "hs"],
+      "transport": "Skyliner to EPCOT and Hollywood Studios. Buses to Magic Kingdom and Animal Kingdom.",
+      "activities": [
+        {"name": "Movie Under the Stars", "where": "Old Port Royale", "when": "Evenings, weather permitting"},
+        {"name": "Poolside activities", "where": "Old Port Royale pool", "when": "Afternoons"},
+        {"name": "Pirate adventure cruise", "where": "Barefoot Bay", "when": "When offered"},
+        {"name": "Bike rentals", "where": "Jamaica", "when": "Daytime"}
+      ]
+    },
+    {
+      "id": "pop-century",
+      "name": "Disney's Pop Century Resort",
+      "area": "Skyliner",
+      "accent": "#ff5a8a",
+      "parks": ["epcot", "hs"],
+      "transport": "Skyliner to EPCOT and Hollywood Studios. Buses to Magic Kingdom and Animal Kingdom.",
+      "activities": [
+        {"name": "Movie Under the Stars", "where": "Hippy Dippy Pool", "when": "Evenings, weather permitting"},
+        {"name": "Poolside activities", "where": "Hippy Dippy Pool", "when": "Afternoons"},
+        {"name": "Playground time", "where": "Classic Hall", "when": "Daytime"}
+      ]
+    },
+    {
+      "id": "art-of-animation",
+      "name": "Disney's Art of Animation Resort",
+      "area": "Skyliner",
+      "accent": "#49b36a",
+      "parks": ["epcot", "hs"],
+      "transport": "Skyliner to EPCOT and Hollywood Studios, via the station shared with Pop Century. Buses to Magic Kingdom and Animal Kingdom.",
+      "activities": [
+        {"name": "Movie Under the Stars", "where": "The Big Blue Pool", "when": "Evenings, weather permitting"},
+        {"name": "Poolside activities", "where": "The Big Blue Pool", "when": "Afternoons"},
+        {"name": "Family play areas", "where": "Finding Nemo and Cars courtyards", "when": "Daytime"}
+      ]
+    },
+    {
+      "id": "animal-kingdom-lodge",
+      "name": "Disney's Animal Kingdom Lodge",
+      "area": "Animal Kingdom",
+      "accent": "#c4843a",
+      "parks": ["ak"],
+      "transport": "Buses to all four theme parks. Jambo House and Kidani Village are a short bus or walk apart.",
+      "activities": [
+        {"name": "Savanna viewing", "where": "Overlooks and trails", "when": "Daytime and evening"},
+        {"name": "Cultural activities", "where": "Jambo House", "when": "Afternoons, when offered"},
+        {"name": "Campfire and movie", "where": "Pemba lawn", "when": "Evenings"},
+        {"name": "Poolside activities", "where": "Uzima pool", "when": "Afternoons"}
+      ]
+    },
+    {
+      "id": "coronado-springs",
+      "name": "Disney's Coronado Springs Resort",
+      "area": "Animal Kingdom",
+      "accent": "#d2a15a",
+      "parks": ["ak"],
+      "transport": "Buses to all four theme parks.",
+      "activities": [
+        {"name": "Movie Under the Stars", "where": "Dig Site pool", "when": "Evenings, weather permitting"},
+        {"name": "Poolside activities", "where": "Dig Site", "when": "Afternoons"},
+        {"name": "Marina boat rentals", "where": "Lago Dorado", "when": "Daytime"},
+        {"name": "Campfire", "where": "Ranchos", "when": "Evenings, when offered"}
+      ]
+    },
+    {
+      "id": "all-star",
+      "name": "Disney's All-Star Resorts",
+      "area": "Animal Kingdom",
+      "accent": "#e23b3b",
+      "parks": ["ak"],
+      "transport": "Buses to all four theme parks. Movies, Music, and Sports are three resorts that share this area.",
+      "activities": [
+        {"name": "Movie Under the Stars", "where": "Each resort's main pool", "when": "Evenings, weather permitting"},
+        {"name": "Poolside activities", "where": "All-Star Movies, Music, and Sports", "when": "Afternoons"},
+        {"name": "Playground time", "where": "Courtyards", "when": "Daytime"}
+      ]
+    },
+    {
+      "id": "port-orleans-french-quarter",
+      "name": "Disney's Port Orleans French Quarter",
+      "area": "Disney Springs",
+      "accent": "#7d5cff",
+      "parks": ["mk", "epcot", "hs", "ak"],
+      "transport": "Buses to all four theme parks. Boats to Disney Springs. A walking path or boat connects to Port Orleans Riverside.",
+      "activities": [
+        {"name": "Movie Under the Stars", "where": "Scat Cat's Club pool", "when": "Evenings, weather permitting"},
+        {"name": "Poolside activities", "where": "Scat Cat's Club", "when": "Afternoons"},
+        {"name": "Carriage rides", "where": "Resort porte cochère", "when": "Evenings, when offered"}
+      ]
+    },
+    {
+      "id": "port-orleans-riverside",
+      "name": "Disney's Port Orleans Riverside",
+      "area": "Disney Springs",
+      "accent": "#3d8b6e",
+      "parks": ["mk", "epcot", "hs", "ak"],
+      "transport": "Buses to all four theme parks. Boats to Disney Springs. A walking path or boat connects to French Quarter.",
+      "activities": [
+        {"name": "Movie Under the Stars", "where": "Ol' Man Island", "when": "Evenings, weather permitting"},
+        {"name": "Campfire", "where": "Ol' Man Island", "when": "Evenings"},
+        {"name": "Poolside activities", "where": "Ol' Man Island", "when": "Afternoons"},
+        {"name": "Fishing and bike rentals", "where": "Sassagoula River", "when": "Daytime"},
+        {"name": "Carriage rides", "where": "Resort", "when": "Evenings, when offered"}
+      ]
+    },
+    {
+      "id": "saratoga-springs",
+      "name": "Disney's Saratoga Springs Resort",
+      "area": "Disney Springs",
+      "accent": "#b85c38",
+      "parks": ["mk", "epcot", "hs", "ak"],
+      "transport": "Buses to all four theme parks. Boats or a walk to Disney Springs.",
+      "activities": [
+        {"name": "Movie Under the Stars", "where": "High Rock Spring pool", "when": "Evenings, weather permitting"},
+        {"name": "Campfire", "where": "The Paddock", "when": "Evenings"},
+        {"name": "Carriage rides", "where": "Carriage barn", "when": "Evenings, when offered"},
+        {"name": "Surrey bike rentals", "where": "Leisure activities", "when": "Daytime"},
+        {"name": "Poolside activities", "where": "High Rock Spring", "when": "Afternoons"}
+      ]
+    },
+    {
+      "id": "old-key-west",
+      "name": "Disney's Old Key West Resort",
+      "area": "Disney Springs",
+      "accent": "#d98a2b",
+      "parks": ["mk", "epcot", "hs", "ak"],
+      "transport": "Buses to all four theme parks. Boats to Disney Springs.",
+      "activities": [
+        {"name": "Movie Under the Stars", "where": "Turtle Pond pool", "when": "Evenings, weather permitting"},
+        {"name": "Campfire", "where": "Turtle Pond", "when": "Evenings"},
+        {"name": "Poolside activities", "where": "Turtle Pond", "when": "Afternoons"},
+        {"name": "Marina and bike rentals", "where": "Conch Flats marina", "when": "Daytime"}
+      ]
+    }
+  ]
+}
