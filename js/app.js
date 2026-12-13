@@ -1,0 +1,1622 @@
+/* Resort wait sign — TV web app.
+   Static files only. Wait times: ThemeParks.wiki. Fireworks video: YouTube's player.
+   Remote: arrows 37–40 (and Android DPAD 19–22), OK 13/23, Back 8/27/4.
+   Change CHANNELS below to add or reorder fireworks streams. */
+(function () {
+  "use strict";
+
+  var CHANNELS = [
+    { id: "UCAjpFyA7FCRoGOuj5i4kq9g", name: "ResortTV1" },
+    { id: "UCuQTzvsd_G7BxzISFgB-hxA", name: "Tony o Tower" },
+    { id: "UCvweVVA1L3rFHGhXfDDP6oQ", name: "GloriaSwansong" },
+    { id: "UCMZD47KpFn2u-jlJEzk8KmQ", name: "Oldmandisney" },
+    { id: "UCFVMYZTVSjiJ8MeE3O-igkg", name: "Fun to be Free" }
+  ];
+
+  var PARKS = {
+    mk:    { id: "75ea578a-adc8-4116-a54d-dccb60765ef9", name: "Magic Kingdom", short: "Magic Kingdom", a: "#5b8cff", b: "#b06bff" },
+    epcot: { id: "47f90d2c-e191-4239-a466-5892ef59a88b", name: "EPCOT", short: "EPCOT", a: "#22d3c5", b: "#4f8dff" },
+    hs:    { id: "288747d1-8b4f-4a64-867e-ea7c9b27bad8", name: "Hollywood Studios", short: "Hollywood Studios", a: "#ff4d8d", b: "#ff9a2e" },
+    ak:    { id: "1c84a229-8862-4648-9c71-378ddd2c7693", name: "Animal Kingdom", short: "Animal Kingdom", a: "#4ade80", b: "#f5b82e" }
+  };
+  var PARK_ORDER = ["mk", "epcot", "hs", "ak"];
+  var ALIAS = { magickingdom: "mk", magic: "mk", hollywoodstudios: "hs", hollywood: "hs", dhs: "hs", animalkingdom: "ak", animal: "ak", dak: "ak" };
+  var ZONES = {
+    eastern:  { std: -5, s: "EST", d: "EDT" },
+    central:  { std: -6, s: "CST", d: "CDT" },
+    mountain: { std: -7, s: "MST", d: "MDT" },
+    pacific:  { std: -8, s: "PST", d: "PDT" }
+  };
+  var ZALIAS = { "america/new_york": "eastern", et: "eastern", est: "eastern", "america/chicago": "central", ct: "central", cst: "central", "america/denver": "mountain", mt: "mountain", "america/los_angeles": "pacific", pt: "pacific" };
+  var HEA_ID = "22b78ed9-a692-47cb-b6a4-6d1224ff67e3";
+  var MINNIE_ID = "bb28947d-a747-44f0-ac71-1fa8188f4cee";
+  var MK_ID = "75ea578a-adc8-4116-a54d-dccb60765ef9";
+  var DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  var STORE_KEY = "wsign_settings";
+  var CACHE_KEY = "wsign_cache";
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function pad(n) { return n < 10 ? "0" + n : "" + n; }
+  function clamp(n, lo, hi) { return Math.min(hi, Math.max(lo, n)); }
+
+  function params() {
+    var out = {}, s = location.search.replace(/^\?/, "");
+    if (!s) return out;
+    s.split("&").forEach(function (part) {
+      if (!part) return;
+      var kv = part.split("=");
+      var k = dec(kv[0]);
+      var v = kv.length > 1 ? dec(kv.slice(1).join("=")) : "";
+      out[k] = v;
+    });
+    return out;
+  }
+  function dec(s) { try { return decodeURIComponent(s.replace(/\+/g, " ")); } catch (e) { return s; } }
+  function has(q, n) { return Object.prototype.hasOwnProperty.call(q, n); }
+
+  var Q = params();
+  function flag(v, def) { return v === undefined || v === "" ? def : v !== "0"; }
+
+  function parseParks(text) {
+    var keys = [];
+    String(text || "").split(",").forEach(function (s) {
+      s = s.replace(/^\s+|\s+$/g, "").toLowerCase();
+      s = ALIAS[s] || s;
+      if (PARKS[s] && keys.indexOf(s) < 0) keys.push(s);
+    });
+    return keys;
+  }
+
+  function loadStored() {
+    try { return JSON.parse(localStorage.getItem(STORE_KEY) || "null") || {}; }
+    catch (e) { return {}; }
+  }
+
+  function buildConfig() {
+    var stored = loadStored();
+    var zk = (Q.tz || "eastern").toLowerCase();
+    zk = ZALIAS[zk] || zk;
+    if (!ZONES[zk]) zk = "eastern";
+    var parks = (stored.parks && stored.parks.length) ? stored.parks.filter(function (k) { return PARKS[k]; }) : PARK_ORDER.slice();
+    if (has(Q, "parks")) parks = parseParks(Q.parks);
+    if (!parks.length) parks = PARK_ORDER.slice();
+    var rotate = parseFloat(stored.rotate);
+    if (isNaN(rotate)) rotate = 25;
+    if (has(Q, "rotate")) rotate = parseFloat(Q.rotate);
+    if (isNaN(rotate)) rotate = 25;
+    var autoscroll = typeof stored.autoscroll === "boolean" ? stored.autoscroll : true;
+    if (has(Q, "autoscroll")) autoscroll = flag(Q.autoscroll, true);
+    else if (has(Q, "scroll")) autoscroll = flag(Q.scroll, true);
+    var fwauto = typeof stored.fwauto === "boolean" ? stored.fwauto : true;
+    if (has(Q, "fwauto")) fwauto = flag(Q.fwauto, true);
+    var name = stored.name || "";
+    if (has(Q, "name")) name = Q.name;
+    else if (has(Q, "family")) name = Q.family;
+    var trip = stored.trip || "";
+    if (has(Q, "trip")) trip = Q.trip;
+    var refreshMin = parseFloat(Q.refresh);
+    if (isNaN(refreshMin)) refreshMin = 5;
+    var cols = parseFloat(Q.cols);
+    var channels = null;
+    if (has(Q, "channels")) {
+      channels = Q.channels.split(",").map(function (s) { return s.trim(); }).filter(function (s) { return /^UC[\w-]{10,}$/.test(s); });
+      if (!channels.length) channels = null;
+    }
+    return {
+      name: String(name || "").slice(0, 40),
+      trip: /^\d{4}-\d{2}-\d{2}$/.test(trip) ? trip : "",
+      parks: parks,
+      rotate: clamp(rotate, 10, 300),
+      autoscroll: autoscroll,
+      fwauto: fwauto,
+      refreshMs: clamp(refreshMin, 1, 120) * 60000,
+      sort: (Q.sort || "wait").toLowerCase() === "name" ? "name" : "wait",
+      showClosed: Q.closed !== "0",
+      nowait: Q.nowait === "1",
+      meets: Q.meets === "1",
+      cols: isNaN(cols) ? 3 : clamp(Math.round(cols), 2, 4),
+      colsFixed: has(Q, "cols"),
+      h24: Q.clock === "24",
+      zoneKey: zk,
+      title: has(Q, "title") ? Q.title : "Walt Disney World · Live Wait Times",
+      fx: Q.fx !== "0",
+      api: (Q.api || "https://api.themeparks.wiki/v1").replace(/\/+$/, ""),
+      yt: (Q.yt || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 20),
+      ytkey: Q.ytkey || "",
+      demo: Q.demo || "",
+      channels: channels
+    };
+  }
+
+  var cfg = buildConfig();
+  var ZONE = ZONES[cfg.zoneKey];
+
+  function nthSunday(y, month, n) {
+    var dow = new Date(Date.UTC(y, month, 1)).getUTCDay();
+    return 1 + ((7 - dow) % 7) + 7 * (n - 1);
+  }
+  function isDST(ms) {
+    var y = new Date(ms + ZONE.std * 3600000).getUTCFullYear();
+    var start = Date.UTC(y, 2, nthSunday(y, 2, 2), 2 - ZONE.std);
+    var end = Date.UTC(y, 10, nthSunday(y, 10, 1), 2 - (ZONE.std + 1));
+    return ms >= start && ms < end;
+  }
+  function local(ms) { return new Date(ms + (ZONE.std + (isDST(ms) ? 1 : 0)) * 3600000); }
+  function zoneAbbr(ms) { return isDST(ms === undefined ? Date.now() : ms) ? ZONE.d : ZONE.s; }
+  function timeParts(ms) {
+    var d = local(ms), h = d.getUTCHours(), m = d.getUTCMinutes();
+    if (cfg.h24) return { t: pad(h) + ":" + pad(m), ap: "" };
+    return { t: (h % 12 || 12) + ":" + pad(m), ap: h < 12 ? "AM" : "PM" };
+  }
+  function tmPlain(ms) { var p = timeParts(ms); return p.ap ? p.t + "\u00a0" + p.ap : p.t; }
+  function todayStr() {
+    var d = local(Date.now());
+    return d.getUTCFullYear() + "-" + pad(d.getUTCMonth() + 1) + "-" + pad(d.getUTCDate());
+  }
+  function dateLabel(ms) {
+    var d = local(ms);
+    return DAYS[d.getUTCDay()] + ", " + MONTHS[d.getUTCMonth()] + " " + d.getUTCDate();
+  }
+  function dateKey(ms) {
+    var d = local(ms);
+    return d.getUTCFullYear() + "-" + pad(d.getUTCMonth() + 1) + "-" + pad(d.getUTCDate());
+  }
+  function longDate(iso) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
+    if (!m) return "";
+    var dt = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+    return DAYS[dt.getUTCDay()] + ", " + MONTHS[dt.getUTCMonth()] + " " + dt.getUTCDate() + ", " + dt.getUTCFullYear();
+  }
+  function daysUntil(iso) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(iso || "")) return null;
+    var a = Date.parse(todayStr() + "T00:00:00Z");
+    var b = Date.parse(iso + "T00:00:00Z");
+    return Math.round((b - a) / 86400000);
+  }
+  function parseISO(s) {
+    var t = Date.parse(s);
+    return isNaN(t) ? NaN : t;
+  }
+
+  function getJSON(url) {
+    var ctrl = new AbortController();
+    var timer = setTimeout(function () { ctrl.abort(); }, 20000);
+    return fetch(url, { signal: ctrl.signal }).then(function (res) {
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      return res.json();
+    }).finally(function () { clearTimeout(timer); });
+  }
+
+  /* ---------- runtime state ---------- */
+  var keys = cfg.parks.slice();
+  var data = {};
+  var sched = {};
+  var lastOK = 0, failCount = 0, refreshTimer = null;
+  var pi = 0, page = 0, slideStart = Date.now(), slideDur = cfg.rotate * 1000;
+  var userPaused = false;
+  var mode = "board";
+  var spotName = "";
+  var screen = "home";
+  var lastScreen = "home";
+  var overlayOpen = false;
+  var dismissedStart = null;
+  var autoSessionStart = 0;
+  var fwAutoUntil = 0;
+  var fwReturn = "parks";
+  var shows = [];
+  var audioCtx = null;
+  var skyRAF = 0;
+  var sparks = [];
+  var draftRotate = cfg.rotate;
+
+  var demoShow = null;
+  if (cfg.demo === "showtime") {
+    demoShow = { id: "demo", name: "Happily Ever After", start: Date.now() + 10 * 60 * 1000 };
+  }
+
+  try {
+    var cached = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
+    if (cached && cached.data && Date.now() - cached.t < 3600000) {
+      data = cached.data;
+      sched = cached.sched || {};
+      lastOK = cached.t;
+    }
+  } catch (e) {}
+
+  function saveCache() {
+    try { localStorage.setItem(CACHE_KEY, JSON.stringify({ t: lastOK, data: data, sched: sched })); } catch (e) {}
+  }
+
+  function channelList() {
+    if (!cfg.channels) return CHANNELS.slice();
+    return cfg.channels.map(function (id) {
+      var known = CHANNELS.filter(function (c) { return c.id === id; })[0];
+      return known || { id: id, name: id };
+    });
+  }
+
+  /* ---------- fetching ---------- */
+  function loadLive(key) {
+    return getJSON(cfg.api + "/entity/" + PARKS[key].id + "/live").then(function (j) {
+      var rows = [];
+      (j.liveData || []).forEach(function (e) {
+        var sq = e.queue && e.queue.STANDBY;
+        var w = (sq && sq.waitTime !== null && sq.waitTime !== undefined) ? sq.waitTime : null;
+        var isAttr = e.entityType === "ATTRACTION";
+        var isMeet = cfg.meets && e.entityType === "SHOW" && w !== null;
+        if (!isAttr && !isMeet) return;
+        if (!cfg.nowait && e.status === "OPERATING" && w === null) return;
+        rows.push({ n: e.name, s: e.status || "CLOSED", w: w, m: isMeet });
+      });
+      data[key] = { rows: rows, fetched: Date.now() };
+      return true;
+    }).catch(function () { return false; });
+  }
+
+  function loadSched(key) {
+    var today = todayStr(), s = sched[key];
+    if (s && s.date === today && Date.now() - s.fetched < 1800000) return Promise.resolve();
+    return getJSON(cfg.api + "/entity/" + PARKS[key].id + "/schedule").then(function (j) {
+      var items = [];
+      (j.schedule || []).forEach(function (it) {
+        if (it.date === today) items.push({ type: it.type, d: it.description || "", o: it.openingTime, c: it.closingTime });
+      });
+      sched[key] = { date: today, fetched: Date.now(), items: items };
+    }).catch(function () {});
+  }
+
+  function considerShow(e, bucket) {
+    if (!e || !e.name) return;
+    if (e.entityType && e.entityType !== "SHOW") return;
+    if (!/fireworks|happily ever after/i.test(e.name)) return;
+    (e.showtimes || []).forEach(function (st) {
+      var start = parseISO(st.startTime);
+      if (isNaN(start)) return;
+      bucket.push({ id: e.id, name: e.name, start: start });
+    });
+  }
+
+  function loadShows() {
+    if (demoShow) return Promise.resolve();
+    return Promise.all([
+      getJSON(cfg.api + "/entity/" + HEA_ID + "/live").catch(function () { return null; }),
+      getJSON(cfg.api + "/entity/" + MINNIE_ID + "/live").catch(function () { return null; }),
+      getJSON(cfg.api + "/entity/" + MK_ID + "/live").catch(function () { return null; })
+    ]).then(function (parts) {
+      var bucket = [];
+      parts.forEach(function (entity) {
+        if (!entity) return;
+        considerShow(entity, bucket);
+        (entity.liveData || []).forEach(function (e) { considerShow(e, bucket); });
+      });
+      var seen = {};
+      shows = [];
+      bucket.forEach(function (s) {
+        var k = s.name + "@" + s.start;
+        if (seen[k]) return;
+        seen[k] = true;
+        if (dateKey(s.start) === todayStr()) shows.push(s);
+      });
+      shows.sort(function (a, b) { return a.start - b.start; });
+    });
+  }
+
+  function refreshAll() {
+    clearTimeout(refreshTimer);
+    var anyOK = false;
+    Promise.all(keys.map(function (k) {
+      return loadLive(k).then(function (ok) {
+        if (ok) anyOK = true;
+        return loadSched(k);
+      });
+    })).then(function () { return loadShows(); }).then(function () {
+      if (anyOK) { lastOK = Date.now(); failCount = 0; saveCache(); }
+      else failCount++;
+      var wait = anyOK ? cfg.refreshMs : Math.min(30000 * Math.pow(2, Math.max(0, failCount - 1)), 180000);
+      refreshTimer = setTimeout(refreshAll, wait);
+      renderDynamic();
+    }).catch(function () {
+      failCount++;
+      refreshTimer = setTimeout(refreshAll, 30000);
+    });
+  }
+
+  /* ---------- showtime phase ---------- */
+  function currentShow() {
+    if (demoShow) return { show: demoShow, phase: "soon" };
+    var now = Date.now();
+    var active = null, upcoming = null, past = null;
+    shows.forEach(function (s) {
+      if (now >= s.start && now < s.start + 25 * 60000) active = s;
+      else if (s.start > now && !upcoming) upcoming = s;
+      else if (s.start <= now) past = s;
+    });
+    if (active) return { show: active, phase: "live" };
+    if (upcoming) return { show: upcoming, phase: (upcoming.start - now) <= 10 * 60000 ? "soon" : "later" };
+    if (past) return { show: past, phase: "done" };
+    return { show: null, phase: "none" };
+  }
+
+  function fireworksLine(info) {
+    if (!info.show) return "No fireworks posted for tonight";
+    var when = tmPlain(info.show.start);
+    if (info.phase === "live") return info.show.name + " is on now";
+    if (info.phase === "done") return "Fireworks tonight at " + when;
+    return "Fireworks tonight at " + when;
+  }
+
+  function shortShowName(name) {
+    if (/happily ever after/i.test(name)) return "Happily Ever After";
+    if (/minnie/i.test(name) && /firework/i.test(name)) return "Minnie's Wonderful Christmastime Fireworks";
+    return name;
+  }
+
+  /* ---------- board math ---------- */
+  function rank(r) {
+    if (r.s === "OPERATING") return 0;
+    if (r.s === "DOWN") return 1;
+    if (r.s === "REFURBISHMENT") return 2;
+    return 3;
+  }
+  function buildRows(key) {
+    var d = data[key];
+    if (!d) return [];
+    var rows = d.rows.filter(function (r) { return cfg.showClosed || r.s === "OPERATING" || r.s === "DOWN"; });
+    rows.sort(function (a, b) {
+      var ra = rank(a), rb = rank(b);
+      if (ra !== rb) return ra - rb;
+      if (cfg.sort !== "name" && ra === 0) {
+        var wa = a.w === null ? -1 : a.w, wb = b.w === null ? -1 : b.w;
+        if (wa !== wb) return wb - wa;
+      }
+      return a.n < b.n ? -1 : a.n > b.n ? 1 : 0;
+    });
+    return rows;
+  }
+  function level(w) { return w < 20 ? "g" : w < 40 ? "y" : w < 60 ? "o" : "r"; }
+  function colsFor(n) { return (!cfg.colsFixed && n <= 16) ? 2 : cfg.cols; }
+  function rowsThatFit(gridH) {
+    var gap = 6, minRh = 44;
+    var h = gridH > 80 ? gridH : 520;
+    return Math.max(5, Math.min(10, Math.floor((h + gap) / (minRh + gap))));
+  }
+  function pagesFor(key) {
+    var grid = $("grid");
+    var h = grid && grid.clientHeight > 80 ? grid.clientHeight : 520;
+    var n = buildRows(key).length;
+    return Math.max(1, Math.ceil(n / (rowsThatFit(h) * colsFor(n))) || 1);
+  }
+  function hoursInfo(key) {
+    var s = sched[key], op = null, extra = [];
+    if (s && s.date === todayStr()) s.items.forEach(function (x) {
+      if (x.type === "OPERATING") op = x;
+      else if (x.type === "TICKETED_EVENT" || x.type === "EXTRA_HOURS" || x.type === "INFO" || x.type === "PARADE" || x.type === "EVENT") extra.push(x);
+    });
+    return { op: op, extra: extra, known: !!(s && s.date === todayStr()) };
+  }
+  function statusOf(op) {
+    if (!op) return { cls: "", label: "", text: "" };
+    var now = Date.now(), o = parseISO(op.o), c = parseISO(op.c);
+    var text = "Today " + tmPlain(o) + " – " + tmPlain(c);
+    if (now >= o && now < c) return { cls: "st-open", label: "Open", text: text, o: o, c: c };
+    if (now < o) return { cls: "st-pre", label: "Opens soon", text: text, o: o, c: c };
+    return { cls: "st-closed", label: "Closed", text: text, o: o, c: c };
+  }
+  function parkSummary(key) {
+    var d = data[key];
+    if (!d) return { open: 0, all: 0, avg: null, top: null };
+    var all = d.rows.filter(function (r) { return !r.m; });
+    var open = all.filter(function (r) { return r.s === "OPERATING"; });
+    var waits = open.filter(function (r) { return r.w !== null; });
+    var avg = waits.length ? Math.round(waits.reduce(function (s, r) { return s + r.w; }, 0) / waits.length) : null;
+    var top = waits.slice().sort(function (a, b) { return b.w - a.w; })[0] || null;
+    return { open: open.length, all: all.length, down: all.filter(function (r) { return r.s === "DOWN"; }).length, avg: avg, top: top };
+  }
+
+  /* ---------- render shared chrome ---------- */
+  function renderChrome() {
+    var welcome = $("welcome"), sub = $("sublabel");
+    if (cfg.name) {
+      welcome.textContent = "Welcome, " + cfg.name;
+      sub.textContent = cfg.title;
+    } else {
+      welcome.textContent = cfg.title;
+      sub.textContent = "Live wait times";
+    }
+    var info = currentShow();
+    var line = fireworksLine(info);
+    $("fwline").textContent = (screen === "home" || screen === "parks") ? line : "";
+    $("fwline").style.visibility = (screen === "home" || screen === "parks") ? "visible" : "hidden";
+    var p = timeParts(Date.now());
+    $("clock").innerHTML = esc(p.t) + (p.ap ? "<small>" + esc(p.ap) + "</small>" : "");
+    $("date").textContent = dateLabel(Date.now()) + "  ·  " + zoneAbbr();
+    updateBanner(info);
+    maybeAutoSwitch(info);
+  }
+
+  function updateBanner(info) {
+    var el = $("preshow");
+    var showIt = cfg.fwauto && info.phase === "soon" && info.show && dismissedStart !== info.show.start && screen !== "fireworks" && screen !== "settings";
+    if (!showIt) {
+      el.classList.remove("open");
+      el.hidden = true;
+      return;
+    }
+    var mins = Math.max(1, Math.round((info.show.start - Date.now()) / 60000));
+    $("preshow-text").textContent = shortShowName(info.show.name) + " starts in " + mins + " min. Press OK to watch.";
+    if (el.hidden) {
+      el.hidden = false;
+      requestAnimationFrame(function () { el.classList.add("open"); });
+    }
+  }
+
+  function dismissBanner() {
+    var info = currentShow();
+    if (info.show) dismissedStart = info.show.start;
+    $("preshow").classList.remove("open");
+    $("preshow").hidden = true;
+  }
+
+  function maybeAutoSwitch(info) {
+    if (cfg.demo === "showtime") return;
+    if (fwAutoUntil && Date.now() >= fwAutoUntil) {
+      fwAutoUntil = 0;
+      autoSessionStart = 0;
+      if (screen === "fireworks") showScreen(fwReturn || "parks");
+      return;
+    }
+    if (!cfg.fwauto || !info.show || info.phase !== "live") return;
+    if (autoSessionStart === info.show.start) return;
+    autoSessionStart = info.show.start;
+    fwAutoUntil = info.show.start + 25 * 60000;
+    fwReturn = (screen === "fireworks" || screen === "settings") ? "parks" : screen;
+    dismissBanner();
+    showScreen("fireworks");
+  }
+
+  function watchFireworks() {
+    dismissBanner();
+    showScreen("fireworks");
+  }
+
+  /* ---------- home / resort ---------- */
+  function makeCard(key, withList) {
+    var park = PARKS[key];
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "park-card";
+    btn.tabIndex = 0;
+    btn.setAttribute("data-park", key);
+    var info = hoursInfo(key);
+    var st = statusOf(info.op);
+    var sum = parkSummary(key);
+    var html = '<span class="bar" style="background:' + park.a + '"></span>';
+    html += "<h3>" + esc(park.name) + "</h3>";
+    if (st.label) html += '<span class="st ' + st.cls + '">' + esc(st.label) + "</span>";
+    html += '<span class="hrs">' + esc(st.text || (info.known ? "Hours not posted for today" : "Loading hours…")) + "</span>";
+    if (!withList && sum.all) {
+      var meta = sum.open + " of " + sum.all + " open";
+      if (sum.avg !== null) meta += " · avg " + sum.avg + " min";
+      if (sum.top && sum.top.w > 0) meta += " · longest " + sum.top.n + " " + sum.top.w;
+      html += '<span class="meta">' + esc(meta) + "</span>";
+    }
+    if (withList) {
+      html += "<ul>";
+      var extras = info.extra.slice(0, 6);
+      if (!extras.length) html += "<li>No extra events posted.</li>";
+      extras.forEach(function (x) {
+        var t = (x.d || "Event") + " " + (x.o ? tmPlain(parseISO(x.o)) : "");
+        if (x.c) t += "–" + tmPlain(parseISO(x.c));
+        html += "<li>" + esc(t) + "</li>";
+      });
+      html += "</ul>";
+    }
+    btn.innerHTML = html;
+    btn.addEventListener("click", function () {
+      var idx = keys.indexOf(key);
+      if (idx >= 0) { pi = idx; page = 0; }
+      mode = "board";
+      showScreen("parks");
+    });
+    return btn;
+  }
+
+  function renderHome() {
+    var info = currentShow();
+    if (!info.show) $("home-show").textContent = "No fireworks posted for tonight";
+    else if (info.phase === "live") $("home-show").textContent = shortShowName(info.show.name) + " is on now";
+    else $("home-show").textContent = shortShowName(info.show.name);
+    var trip = $("home-trip");
+    var n = daysUntil(cfg.trip);
+    if (n === null) trip.textContent = cfg.name ? "Set a trip date to count down." : "";
+    else if (n > 1) trip.textContent = n + " days to go.";
+    else if (n === 1) trip.textContent = "1 day to go.";
+    else if (n === 0) trip.textContent = "The trip starts today.";
+    else trip.textContent = "You’re on the trip.";
+    var box = $("home-cards");
+    box.innerHTML = "";
+    keys.forEach(function (k) { box.appendChild(makeCard(k, false)); });
+  }
+
+  function renderResort() {
+    var box = $("resort-cards");
+    box.innerHTML = "";
+    keys.forEach(function (k) { box.appendChild(makeCard(k, true)); });
+  }
+
+  function renderCountdown() {
+    var who = cfg.name ? cfg.name + " " : "";
+    $("count-name").textContent = who + "Vacation Begins In...";
+    var n = daysUntil(cfg.trip);
+    var num = "Set a date";
+    if (n === null) num = "Set a date";
+    else if (n > 1) num = n + " Days!";
+    else if (n === 1) num = "1 Day!";
+    else if (n === 0) num = "Today!";
+    else num = "You’re here!";
+    $("count-num").textContent = num;
+    $("count-date").textContent = cfg.trip ? longDate(cfg.trip) : "Add a trip date in Settings, or with ?trip=YYYY-MM-DD";
+  }
+
+  /* ---------- parks board ---------- */
+  function rowHTML(r, x, y, w, rh) {
+    var cls, wt, tagFs = Math.round(rh * .34);
+    var tag = r.m ? '<span class="meet" style="font-size:' + Math.round(rh * .24) + 'px">MEET</span>' : "";
+    if (r.s === "OPERATING") {
+      if (r.w === null) { cls = "op"; wt = '<div class="wt tag" style="font-size:' + tagFs + 'px">OPEN</div>'; }
+      else { cls = level(r.w); wt = '<div class="wt" style="font-size:' + Math.round(rh * .64) + 'px">' + r.w + '<i style="font-size:' + Math.round(rh * .3) + 'px">min</i></div>'; }
+    } else if (r.s === "DOWN") { cls = "dn"; wt = '<div class="wt tag" style="font-size:' + tagFs + 'px">DOWN</div>'; }
+    else if (r.s === "REFURBISHMENT") { cls = "rf"; wt = '<div class="wt tag" style="font-size:' + tagFs + 'px">REFURB</div>'; }
+    else { cls = "cl"; wt = '<div class="wt tag" style="font-size:' + tagFs + 'px">CLOSED</div>'; }
+    var nameW = w - 22 - 8 - Math.round(rh * 2.0);
+    return '<div class="row ' + cls + '" style="left:' + x + 'px;top:' + y + 'px;width:' + w + 'px;height:' + rh + 'px">' +
+      '<div class="nm" data-rh="' + rh + '" style="width:' + nameW + 'px;height:' + rh + 'px;line-height:' + rh + 'px;font-size:' + Math.round(rh * .42) + 'px">' + tag + esc(r.n) + "</div>" + wt + "</div>";
+  }
+
+  function renderHours(key) {
+    var info = hoursInfo(key), st = statusOf(info.op);
+    var state = $("state"), hrs = $("hours"), chips = $("chips");
+    if (!info.op) {
+      state.className = ""; state.textContent = ""; state.style.display = "none";
+      hrs.textContent = info.known ? "Hours not posted for today" : "";
+      chips.innerHTML = "";
+      return;
+    }
+    state.style.display = "inline-block";
+    state.className = st.cls;
+    state.textContent = st.label === "Closed" ? "Closed for the day" : st.label;
+    hrs.textContent = st.text;
+    chips.innerHTML = info.extra.slice(0, 2).map(function (x) {
+      return "<span>" + esc((x.d || "Event") + " " + tmPlain(parseISO(x.o)) + (x.c ? "–" + tmPlain(parseISO(x.c)) : "")) + "</span>";
+    }).join("");
+  }
+
+  function ensurePicker() {
+    var box = $("picker");
+    var current = Array.prototype.map.call(box.querySelectorAll("button"), function (b) { return b.getAttribute("data-park"); }).join(",");
+    if (current === keys.join(",")) return;
+    box.innerHTML = "";
+    keys.forEach(function (k, idx) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.tabIndex = 0;
+      b.setAttribute("data-park", k);
+      b.textContent = PARKS[k].name;
+      b.addEventListener("click", function () { selectPark(idx); });
+      box.appendChild(b);
+    });
+  }
+
+  function selectPark(index) {
+    if (index === pi) { renderBoard(false); return; }
+    doorsThen(function () {
+      pi = index;
+      page = 0;
+      renderBoard(true);
+    });
+  }
+
+  function renderBoard(resetTimer, attempt) {
+    if (screen !== "parks") return;
+    ensurePicker();
+    var key = keys[pi], park = PARKS[key], grid = $("grid");
+    $("stage").setAttribute("data-park", key);
+    $("pbar").style.background = park.a;
+    $("prog").style.background = "linear-gradient(to right," + park.a + "," + park.b + ")";
+    $("glow").style.backgroundImage = "linear-gradient(to right," + park.a + ",rgba(0,0,0,0) 70%)";
+    $("pnm").textContent = park.name;
+    renderHours(key);
+    Array.prototype.forEach.call($("picker").querySelectorAll("button"), function (b) {
+      b.setAttribute("aria-current", b.getAttribute("data-park") === key ? "true" : "false");
+    });
+    $("mode-board").setAttribute("aria-pressed", mode === "board" ? "true" : "false");
+    $("mode-spot").setAttribute("aria-pressed", mode === "spot" ? "true" : "false");
+    $("mode-pick").hidden = mode !== "spot";
+
+    if (mode === "spot") {
+      grid.style.display = "none";
+      $("strip").style.display = "none";
+      $("empty").hidden = true;
+      $("stale").hidden = true;
+      $("ticket").hidden = false;
+      renderTicket();
+    } else {
+      $("ticket").hidden = true;
+      $("strip").style.display = "block";
+      grid.style.display = "block";
+      if (grid.clientHeight < 40 && (attempt || 0) < 6) {
+        requestAnimationFrame(function () { renderBoard(resetTimer, (attempt || 0) + 1); });
+        return;
+      }
+      paintGrid(key);
+    }
+    var paused = !cfg.autoscroll || userPaused;
+    $("upd").textContent = (lastOK ? "Updated " + tmPlain(lastOK) + " " + zoneAbbr() : "Waiting for data…") + (paused ? "  ·  Rotation paused" : "");
+    if (resetTimer) slideDur = Math.max(8000, cfg.rotate * 1000 / pagesFor(key));
+    if (resetTimer) slideStart = Date.now();
+  }
+
+  function paintGrid(key) {
+    var rows = buildRows(key), grid = $("grid"), emptyEl = $("empty"), stale = $("stale"), d = data[key];
+    var staleOn = lastOK && (Date.now() - lastOK > cfg.refreshMs * 2 + 60000);
+    if (!d) {
+      grid.style.display = "none";
+      $("strip").textContent = "";
+      stale.hidden = true;
+      emptyEl.hidden = false;
+      emptyEl.innerHTML = failCount > 0
+        ? '<div class="spin"></div>Can’t reach the wait-time service right now<small>Check the Wi-Fi — retrying automatically (attempt ' + failCount + ")</small>"
+        : '<div class="spin"></div>Loading live wait times…';
+      return;
+    }
+    emptyEl.hidden = true;
+    grid.style.display = "block";
+    if (staleOn || (failCount > 0 && lastOK)) {
+      stale.hidden = false;
+      stale.textContent = "Connection problem — showing data from " + tmPlain(lastOK) + " " + zoneAbbr() + ". Retrying…";
+    } else stale.hidden = true;
+
+    var gridH = grid.clientHeight || 520;
+    var gridW = grid.clientWidth || 1800;
+    var cols = colsFor(rows.length);
+    var GAP_X = 18, GAP_Y = 6;
+    var maxRows = rowsThatFit(gridH);
+    var per = maxRows * cols;
+    var pages = Math.max(1, Math.ceil(rows.length / per) || 1);
+    if (page >= pages) page = 0;
+    var slice = rows.slice(page * per, page * per + per);
+    var nrows = Math.max(1, Math.min(maxRows, Math.ceil(slice.length / cols) || 1));
+    var rh = Math.floor((gridH - nrows * GAP_Y) / nrows);
+    if (rh > 78) rh = 78;
+    if (rh < 36) rh = 36;
+    var colW = Math.floor((gridW - (cols - 1) * GAP_X) / cols);
+    var usedRows = Math.min(nrows, Math.ceil(slice.length / cols) || 1);
+    var offY = Math.max(0, Math.floor((gridH - usedRows * (rh + GAP_Y)) / 2));
+    var html = "";
+    for (var i = 0; i < slice.length; i++) {
+      var col = Math.floor(i / nrows), r = i % nrows;
+      html += rowHTML(slice[i], col * (colW + GAP_X), offY + r * (rh + GAP_Y), colW, rh);
+    }
+    grid.innerHTML = html;
+    var rowEls = grid.getElementsByClassName("row");
+    for (var k = 0; k < rowEls.length; k++) {
+      var rowEl = rowEls[k], el = rowEl.getElementsByClassName("nm")[0], wtEl = rowEl.getElementsByClassName("wt")[0];
+      var h0 = +el.getAttribute("data-rh");
+      el.style.width = Math.max(80, colW - 8 - 16 - 14 - wtEl.offsetWidth - 12) + "px";
+      if (el.scrollWidth > el.clientWidth + 1) el.style.fontSize = Math.round(h0 * .34) + "px";
+      if (el.scrollWidth > el.clientWidth + 1) el.style.fontSize = Math.round(h0 * .28) + "px";
+    }
+    var sum = parkSummary(key);
+    var h = "<b>" + sum.open + "</b> of " + sum.all + " attractions open";
+    if (sum.down) h += '<span class="sep">|</span><span class="dn"><b>' + sum.down + "</b> temporarily down</span>";
+    if (sum.avg !== null) h += '<span class="sep">|</span>Average wait <b>' + sum.avg + " min</b>";
+    if (sum.top && sum.top.w > 0) h += '<span class="sep">|</span>Longest <b>' + esc(sum.top.n) + " " + sum.top.w + " min</b>";
+    if (pages > 1) h += '<span class="sep">|</span>Page ' + (page + 1) + " of " + pages;
+    $("strip").innerHTML = h;
+  }
+
+  function renderTicket() {
+    var rows = buildRows(keys[pi]);
+    var ride = rows.filter(function (r) { return r.n === spotName; })[0] || rows[0];
+    var ticket = $("ticket");
+    ticket.innerHTML = "";
+    if (!ride) {
+      var p = document.createElement("p");
+      p.textContent = "No rides to show yet.";
+      ticket.appendChild(p);
+      return;
+    }
+    spotName = ride.n;
+    var park = PARKS[keys[pi]];
+    var card = document.createElement("div");
+    card.className = "ticket";
+    card.style.boxShadow = "inset 0 8px 0 " + park.a + ", 0 18px 50px rgba(0,0,0,.35)";
+    var eye = document.createElement("div");
+    eye.className = "eyebrow";
+    eye.textContent = park.name + "  ·  Standby";
+    var h = document.createElement("h3");
+    h.textContent = ride.n;
+    var row = document.createElement("div");
+    row.className = "flaps";
+    if (ride.s === "OPERATING" && ride.w !== null) {
+      var digits = String(Math.max(0, ride.w));
+      if (digits.length < 2) digits = "0" + digits;
+      digits.split("").forEach(function (ch) {
+        var flap = document.createElement("div");
+        flap.className = "flap";
+        var span = document.createElement("span");
+        span.textContent = ch;
+        flap.appendChild(span);
+        row.appendChild(flap);
+      });
+      var unit = document.createElement("div");
+      unit.className = "unit";
+      unit.textContent = "min";
+      row.appendChild(unit);
+    } else {
+      var word = document.createElement("div");
+      word.className = "wordplate";
+      word.textContent = ride.s === "OPERATING" ? "OPEN" : ride.s === "DOWN" ? "DOWN" : ride.s === "REFURBISHMENT" ? "REFURB" : "CLOSED";
+      row.appendChild(word);
+    }
+    var foot = document.createElement("div");
+    foot.className = "foot";
+    foot.textContent = lastOK ? "Updated " + tmPlain(lastOK) + " " + zoneAbbr() : "Waiting for the latest wait";
+    card.appendChild(eye);
+    card.appendChild(h);
+    card.appendChild(row);
+    card.appendChild(foot);
+    ticket.appendChild(card);
+  }
+
+  function openRides() {
+    var rows = buildRows(keys[pi]);
+    var box = $("ride-pills");
+    box.innerHTML = "";
+    rows.forEach(function (r) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "ridepill";
+      b.tabIndex = 0;
+      b.textContent = r.n + (r.w !== null ? "  " + r.w : "");
+      b.addEventListener("click", function () {
+        spotName = r.n;
+        mode = "spot";
+        closeOverlay();
+        renderBoard(false);
+      });
+      box.appendChild(b);
+    });
+    if (!rows.length) {
+      var p = document.createElement("p");
+      p.textContent = "Ride list isn’t here yet.";
+      box.appendChild(p);
+    }
+    $("overlay").hidden = false;
+    overlayOpen = true;
+    history.pushState({ signOverlay: "rides" }, "");
+    var first = box.querySelector("button");
+    if (first) first.focus();
+  }
+
+  function closeOverlay() {
+    if (!overlayOpen) return;
+    history.back();
+  }
+
+  window.addEventListener("popstate", function () {
+    if (!overlayOpen) return;
+    overlayOpen = false;
+    $("overlay").hidden = true;
+    var pick = $("mode-pick");
+    if (pick && !pick.hidden) pick.focus();
+    else {
+      var spot = $("mode-spot");
+      if (spot) spot.focus();
+    }
+  });
+
+  /* ---------- doors + chime ---------- */
+  function chime() {
+    if (!cfg.fx) return;
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      [523.25, 659.25, 783.99].forEach(function (freq, i) {
+        var o = audioCtx.createOscillator();
+        var g = audioCtx.createGain();
+        o.type = "sine";
+        o.frequency.value = freq;
+        var t0 = audioCtx.currentTime + i * 0.12;
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(0.06, t0 + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.35);
+        o.connect(g);
+        g.connect(audioCtx.destination);
+        o.start(t0);
+        o.stop(t0 + 0.4);
+      });
+    } catch (e) {}
+  }
+
+  var doorTimer = null;
+  function doorsThen(fn) {
+    if (!cfg.fx) { fn(); return; }
+    var doors = $("doors");
+    doors.classList.add("shut");
+    chime();
+    clearTimeout(doorTimer);
+    doorTimer = setTimeout(function () {
+      fn();
+      doors.classList.remove("shut");
+    }, 620);
+  }
+
+  function go(delta) {
+    slideStart = Date.now();
+    var pages = pagesFor(keys[pi]);
+    var prev = pi;
+    if (delta > 0) {
+      if (page + 1 < pages) page++;
+      else { pi = (pi + 1) % keys.length; page = 0; }
+    } else if (page > 0) page--;
+    else {
+      pi = (pi - 1 + keys.length) % keys.length;
+      page = pagesFor(keys[pi]) - 1;
+    }
+    var apply = function () { renderBoard(true); };
+    if (pi !== prev) doorsThen(apply);
+    else if (cfg.fx) {
+      $("grid").classList.add("fade");
+      setTimeout(function () { apply(); $("grid").classList.remove("fade"); }, 280);
+    } else apply();
+  }
+
+  function rotationPaused() {
+    if (!cfg.autoscroll || userPaused) return true;
+    if (screen !== "parks" || mode !== "board") return true;
+    if (!$("stage").classList.contains("hud-hide")) return true;
+    if (overlayOpen) return true;
+    if (!$("preshow").hidden) return true;
+    return false;
+  }
+
+  /* ---------- countdown sky ---------- */
+  function startSky() {
+    stopSky();
+    var c = $("sky");
+    var w = c.clientWidth || 1840, h = c.clientHeight || 800;
+    c.width = w;
+    c.height = h;
+    if (!cfg.fx) return;
+    var ctx = c.getContext("2d");
+    var lastBurst = 0;
+    function frame(ts) {
+      skyRAF = requestAnimationFrame(frame);
+      ctx.clearRect(0, 0, w, h);
+      if (ts - lastBurst > 650) {
+        lastBurst = ts;
+        var left = Math.random() < 0.5;
+        burst(left ? w * (0.08 + Math.random() * 0.22) : w * (0.70 + Math.random() * 0.22), h * (0.06 + Math.random() * 0.42));
+      }
+      sparks = sparks.filter(function (p) { return p.life > 0; });
+      sparks.forEach(function (p) {
+        p.x += p.vx; p.y += p.vy; p.vy += 0.018; p.life -= 1;
+        ctx.globalAlpha = Math.max(0, p.life / p.max);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+    }
+    function burst(x, y) {
+      var colors = ["#ffe08a", "#fff7d6", "#b9d6ff", "#ffd0e4", "#ffffff"];
+      var color = colors[Math.floor(Math.random() * colors.length)];
+      for (var i = 0; i < 80; i++) {
+        var a = Math.random() * Math.PI * 2, sp = 0.8 + Math.random() * 4.2;
+        sparks.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 48 + Math.random() * 36, max: 84, r: 2.2 + Math.random() * 2.6, color: color });
+      }
+    }
+    ctx.clearRect(0, 0, w, h);
+    skyRAF = requestAnimationFrame(frame);
+  }
+  function stopSky() {
+    if (skyRAF) cancelAnimationFrame(skyRAF);
+    skyRAF = 0;
+    sparks = [];
+  }
+
+  /* ---------- YouTube fireworks ----------
+     The iframe is the only thing inside .slot. Badges, names, and buttons
+     are siblings above it. Minimum player size is 760×428 (single view 1280×720). */
+  var fw = {
+    attempt: 0,
+    attempt2: 0,
+    player: null,
+    player2: null,
+    index: 0,
+    candidates: null,
+    mode: "idle",
+    retryTimer: null,
+    multi: false,
+    sound: false,
+    usingKey: false
+  };
+
+  function setFwStatus(state) {
+    fw.mode = state;
+    $("screen-fireworks").setAttribute("data-fw-status", state);
+  }
+
+  function destroyPlayer(which) {
+    var p = which === 2 ? fw.player2 : fw.player;
+    if (p) {
+      try { p.destroy(); } catch (e) {}
+    }
+    if (which === 2) fw.player2 = null;
+    else fw.player = null;
+  }
+
+  var ytApiPromise = null;
+  function ensureAPI() {
+    if (window.YT && window.YT.Player) return Promise.resolve();
+    if (ytApiPromise) return ytApiPromise;
+    ytApiPromise = new Promise(function (resolve, reject) {
+      var timer = setTimeout(function () { reject(new Error("timeout")); }, 12000);
+      window.onYouTubeIframeAPIReady = function () { clearTimeout(timer); resolve(); };
+      var s = document.createElement("script");
+      s.src = "https://www.youtube.com/iframe_api";
+      s.onerror = function () { clearTimeout(timer); reject(new Error("script")); };
+      document.head.appendChild(s);
+    });
+    ytApiPromise.catch(function () { ytApiPromise = null; });
+    return ytApiPromise;
+  }
+
+  function embedSrc(spec) {
+    var origin = location.origin && location.origin !== "null" ? "&origin=" + encodeURIComponent(location.origin) : "";
+    var common = "autoplay=1&mute=1&enablejsapi=1&playsinline=1&rel=0&modestbranding=1&controls=1" + origin;
+    if (spec.videoId) return "https://www.youtube.com/embed/" + spec.videoId + "?" + common;
+    return "https://www.youtube.com/embed/live_stream?channel=" + encodeURIComponent(spec.channelId) + "&" + common;
+  }
+
+  function mountPlayer(slotId, spec, my, which) {
+    destroyPlayer(which);
+    var slot = $(slotId);
+    slot.innerHTML = "";
+    var iframe = document.createElement("iframe");
+    iframe.id = which === 2 ? "yt-frame-2" : "yt-frame-1";
+    var multi = $("screen-fireworks").classList.contains("multi");
+    var w = multi ? 760 : (which === 2 ? 760 : 1280);
+    var h = multi ? 428 : (which === 2 ? 428 : 720);
+    iframe.width = String(w);
+    iframe.height = String(h);
+    iframe.title = "YouTube live player";
+    iframe.allow = "autoplay; encrypted-media; picture-in-picture";
+    iframe.referrerPolicy = "strict-origin-when-cross-origin";
+    iframe.src = embedSrc(spec);
+    slot.appendChild(iframe);
+    var player;
+    try {
+      player = new YT.Player(iframe.id, {
+      events: {
+        onReady: function (ev) {
+          if ((which === 2 ? fw.attempt2 : fw.attempt) !== my) return;
+          try { ev.target.mute(); ev.target.playVideo(); } catch (e) {}
+          if (fw.sound) {
+            try { ev.target.unMute(); ev.target.setVolume(100); } catch (e2) {}
+          }
+        },
+        onStateChange: function (ev) {
+          if ((which === 2 ? fw.attempt2 : fw.attempt) !== my) return;
+          if (ev.data === 1) {
+            if (which === 2) markTile(2, true);
+            else markPlaying(spec.label);
+          }
+        },
+        onError: function (ev) {
+          try { $("screen-fireworks").setAttribute("data-fw-error", String(ev && ev.data)); } catch (e) {}
+          if (which === 2) {
+            if (fw.attempt2 !== my) return;
+            failTile2();
+          } else if (fw.attempt === my) advance();
+        }
+      }
+    });
+    } catch (err) {
+      if (which === 2) failTile2();
+      else advance();
+      return;
+    }
+    if (which === 2) fw.player2 = player;
+    else fw.player = player;
+    armWatch(player, my, which);
+  }
+
+  function armWatch(player, my, which) {
+    setTimeout(function () {
+      if ((which === 2 ? fw.attempt2 : fw.attempt) !== my) return;
+      var st = -1;
+      try { st = player.getPlayerState(); } catch (e) {}
+      if (st === 1) {
+        if (which === 2) markTile(2, true);
+        return;
+      }
+      if (st === 3) {
+        setTimeout(function () {
+          if ((which === 2 ? fw.attempt2 : fw.attempt) !== my) return;
+          var st2 = -1;
+          try { st2 = player.getPlayerState(); } catch (e) {}
+          if (st2 === 1) { if (which === 2) markTile(2, true); return; }
+          if (which === 2) failTile2();
+          else advance();
+        }, 10000);
+        return;
+      }
+      try { player.playVideo(); } catch (e) {}
+      setTimeout(function () {
+        if ((which === 2 ? fw.attempt2 : fw.attempt) !== my) return;
+        var st3 = -1;
+        try { st3 = player.getPlayerState(); } catch (e) {}
+        if (st3 === 1) { if (which === 2) markTile(2, true); return; }
+        if (which === 2) failTile2();
+        else advance();
+      }, 4000);
+    }, 15000);
+  }
+
+  function tileMeta(n) {
+    return document.querySelector("#fw-tile-" + n + " .fw-meta");
+  }
+  function markPlaying(label) {
+    setFwStatus("playing");
+    $("fw-card").hidden = true;
+    $("fw-tiles").hidden = false;
+    $("fw-controls").hidden = false;
+    var meta = tileMeta(1);
+    meta.querySelector(".live").hidden = false;
+    meta.querySelector(".who").textContent = label || "";
+    $("fw-unmute").textContent = fw.sound ? "Mute" : "Unmute";
+  }
+  function markTile(n, live) {
+    var meta = tileMeta(n);
+    meta.querySelector(".live").hidden = !live;
+  }
+  function failTile2() {
+    destroyPlayer(2);
+    $("fw-slot-2").innerHTML = "";
+    var meta = tileMeta(2);
+    meta.querySelector(".live").hidden = true;
+    meta.querySelector(".who").textContent = "No second live view";
+  }
+
+  function showCard(message) {
+    destroyPlayer(1);
+    destroyPlayer(2);
+    $("fw-slot-1").innerHTML = "";
+    $("fw-slot-2").innerHTML = "";
+    setFwStatus("none");
+    $("fw-tiles").hidden = true;
+    $("fw-controls").hidden = true;
+    $("fw-card").hidden = false;
+    var info = currentShow();
+    $("fw-card-when").textContent = message || (info.show ? (shortShowName(info.show.name) + " is at " + tmPlain(info.show.start) + ".") : "No fireworks time is posted yet.");
+    var retry = $("fw-retry");
+    if (document.activeElement && $("screen-fireworks").contains(document.activeElement)) retry.focus();
+  }
+
+  function giveUp() {
+    showCard();
+    clearTimeout(fw.retryTimer);
+    fw.retryTimer = setTimeout(function () {
+      if (screen !== "fireworks") return;
+      fw.index = 0;
+      fw.candidates = null;
+      beginSearch();
+    }, 120000);
+  }
+
+  function advance() {
+    fw.index++;
+    tryCurrent();
+  }
+
+  function lookupWithKey() {
+    var found = [];
+    var list = channelList();
+    var chain = Promise.resolve();
+    list.forEach(function (ch) {
+      chain = chain.then(function () {
+        var playlist = "UU" + ch.id.slice(2);
+        var url = "https://www.googleapis.com/youtube/v3/playlistItems?part=contentDetails&maxResults=6&playlistId=" +
+          encodeURIComponent(playlist) + "&key=" + encodeURIComponent(cfg.ytkey);
+        return getJSON(url).then(function (items) {
+          var ids = (items.items || []).map(function (i) { return i.contentDetails && i.contentDetails.videoId; }).filter(Boolean);
+          if (!ids.length) return;
+          var vurl = "https://www.googleapis.com/youtube/v3/videos?part=snippet,liveStreamingDetails&id=" +
+            ids.join(",") + "&key=" + encodeURIComponent(cfg.ytkey);
+          return getJSON(vurl).then(function (vids) {
+            (vids.items || []).forEach(function (v) {
+              var sn = v.snippet || {};
+              var det = v.liveStreamingDetails;
+              var live = sn.liveBroadcastContent === "live" || (det && det.actualStartTime && !det.actualEndTime);
+              if (!live) return;
+              found.push({
+                videoId: v.id,
+                title: sn.title || "",
+                channel: sn.channelTitle || ch.name,
+                preferred: /fireworks|happily ever after|magic kingdom/i.test(sn.title || "")
+              });
+            });
+          });
+        }).catch(function () {});
+      });
+    });
+    return chain.then(function () {
+      var preferred = found.filter(function (v) { return v.preferred; });
+      return (preferred.length ? preferred : found);
+    });
+  }
+
+  function beginSearch() {
+    clearTimeout(fw.retryTimer);
+    fw.index = 0;
+    fw.candidates = null;
+    fw.usingKey = false;
+    setFwStatus("trying");
+    $("fw-card").hidden = true;
+    $("fw-tiles").hidden = false;
+    $("fw-controls").hidden = false;
+    tileMeta(1).querySelector(".live").hidden = true;
+    tileMeta(1).querySelector(".who").textContent = "Looking for a live fireworks view…";
+    if (cfg.yt) {
+      fw.candidates = [{ videoId: cfg.yt, channel: "Chosen stream", title: "" }];
+      tryCurrent();
+      return;
+    }
+    if (cfg.ytkey) {
+      fw.usingKey = true;
+      lookupWithKey().then(function (list) {
+        if (screen !== "fireworks") return;
+        if (list && list.length) {
+          fw.candidates = list.map(function (v) { return { videoId: v.videoId, channel: v.channel, title: v.title }; });
+          fw.index = 0;
+          tryCurrent();
+        } else {
+          fw.usingKey = false;
+          fw.candidates = null;
+          tryCurrent();
+        }
+      }).catch(function () {
+        fw.usingKey = false;
+        tryCurrent();
+      });
+      return;
+    }
+    tryCurrent();
+  }
+
+  function tryCurrent() {
+    var my = ++fw.attempt;
+    destroyPlayer(1);
+    var spec, label;
+    if (fw.candidates) {
+      if (fw.index >= fw.candidates.length) {
+        if (cfg.yt) return giveUp();
+        fw.candidates = null;
+        fw.index = 0;
+        return tryCurrent();
+      }
+      var c = fw.candidates[fw.index];
+      spec = { videoId: c.videoId };
+      label = c.channel || c.title || "Live stream";
+    } else {
+      var list = channelList();
+      if (fw.index >= list.length) return giveUp();
+      var ch = list[fw.index];
+      spec = { channelId: ch.id };
+      label = ch.name;
+    }
+    tileMeta(1).querySelector(".live").hidden = true;
+    tileMeta(1).querySelector(".who").textContent = "Trying " + label + "…";
+    $("screen-fireworks").setAttribute("data-fw-tries", String((+$("screen-fireworks").getAttribute("data-fw-tries") || 0) + 1));
+    $("screen-fireworks").setAttribute("data-fw-last", label);
+    ensureAPI().then(function () {
+      if (my !== fw.attempt || screen !== "fireworks") return;
+      mountPlayer("fw-slot-1", Object.assign({ label: label }, spec), my, 1);
+      if (fw.multi) startSecond(label);
+    }).catch(function () {
+      if (my !== fw.attempt) return;
+      showCard("The YouTube player didn’t load. Check the TV’s connection.");
+    });
+  }
+
+  function startSecond(primaryLabel) {
+    var list = channelList();
+    var ch = list.filter(function (c) { return c.name !== primaryLabel && c.id !== primaryLabel; })[0] || list[1] || list[0];
+    if (!ch) return;
+    var my = ++fw.attempt2;
+    $("fw-tile-2").hidden = false;
+    tileMeta(2).querySelector(".live").hidden = true;
+    tileMeta(2).querySelector(".who").textContent = "Trying " + ch.name + "…";
+    ensureAPI().then(function () {
+      if (my !== fw.attempt2) return;
+      mountPlayer("fw-slot-2", { channelId: ch.id, label: ch.name }, my, 2);
+      tileMeta(2).querySelector(".who").textContent = ch.name;
+    }).catch(function () { failTile2(); });
+  }
+
+  function applyMulti() {
+    $("screen-fireworks").classList.toggle("multi", fw.multi);
+    $("fw-multi").setAttribute("aria-pressed", fw.multi ? "true" : "false");
+    $("fw-tile-2").hidden = !fw.multi;
+    if (screen === "fireworks" && fw.mode !== "none") {
+      fw.index = Math.max(0, fw.index);
+      tryCurrent();
+    }
+  }
+
+  function toggleSound(player, btn) {
+    if (!player) return;
+    fw.sound = !fw.sound;
+    try {
+      if (fw.sound) { player.unMute(); player.setVolume(100); player.playVideo(); }
+      else player.mute();
+    } catch (e) {}
+    document.querySelectorAll("#fw-unmute, .fw-unmute-2").forEach(function (b) {
+      b.textContent = fw.sound ? "Mute" : "Unmute";
+    });
+    if (btn) btn.focus();
+  }
+
+  function startFireworks() {
+    if (fw.mode === "playing" || fw.mode === "trying") return;
+    beginSearch();
+  }
+  function stopFireworks() {
+    fw.attempt++;
+    fw.attempt2++;
+    clearTimeout(fw.retryTimer);
+    destroyPlayer(1);
+    destroyPlayer(2);
+    setFwStatus("idle");
+  }
+
+  /* ---------- settings ---------- */
+  function fillSettings() {
+    $("set-name").value = cfg.name;
+    $("set-trip").value = cfg.trip;
+    draftRotate = cfg.rotate;
+    $("set-rot").textContent = String(draftRotate);
+    $("set-scroll").setAttribute("aria-pressed", cfg.autoscroll ? "true" : "false");
+    $("set-scroll").textContent = cfg.autoscroll ? "Autoscroll on" : "Autoscroll off";
+    $("set-fwauto").setAttribute("aria-pressed", cfg.fwauto ? "true" : "false");
+    $("set-fwauto").textContent = cfg.fwauto ? "Fireworks auto-switch on" : "Fireworks auto-switch off";
+    var box = $("set-parks");
+    box.innerHTML = "";
+    PARK_ORDER.forEach(function (k) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.tabIndex = 0;
+      b.setAttribute("data-park-toggle", k);
+      b.textContent = PARKS[k].name;
+      b.setAttribute("aria-pressed", keys.indexOf(k) >= 0 ? "true" : "false");
+      b.addEventListener("click", function () {
+        var on = b.getAttribute("aria-pressed") === "true";
+        b.setAttribute("aria-pressed", on ? "false" : "true");
+      });
+      box.appendChild(b);
+    });
+    $("set-msg").textContent = "";
+  }
+
+  function saveSettings() {
+    var parks = [];
+    Array.prototype.forEach.call(document.querySelectorAll("[data-park-toggle]"), function (b) {
+      if (b.getAttribute("aria-pressed") === "true") parks.push(b.getAttribute("data-park-toggle"));
+    });
+    if (!parks.length) {
+      $("set-msg").textContent = "Keep at least one park.";
+      return;
+    }
+    var trip = $("set-trip").value;
+    if (trip && !/^\d{4}-\d{2}-\d{2}$/.test(trip)) trip = "";
+    cfg.name = $("set-name").value.replace(/^\s+|\s+$/g, "").slice(0, 40);
+    cfg.trip = trip;
+    cfg.parks = parks;
+    cfg.rotate = draftRotate;
+    cfg.autoscroll = $("set-scroll").getAttribute("aria-pressed") === "true";
+    cfg.fwauto = $("set-fwauto").getAttribute("aria-pressed") === "true";
+    keys = parks.slice();
+    if (pi >= keys.length) pi = 0;
+    page = 0;
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify({
+        name: cfg.name, trip: cfg.trip, parks: cfg.parks, rotate: cfg.rotate,
+        autoscroll: cfg.autoscroll, fwauto: cfg.fwauto
+      }));
+      $("set-msg").textContent = "Saved on this TV.";
+    } catch (e) {
+      $("set-msg").textContent = "Couldn’t store settings on this device. Use URL parameters instead.";
+    }
+    $("picker").innerHTML = "";
+    renderDynamic();
+    refreshAll();
+  }
+
+  /* ---------- navigation ---------- */
+  function barButtons() { return Array.prototype.slice.call($("bar").querySelectorAll("button")); }
+  function barButton(name) { return document.querySelector('#bar button[data-screen="' + name + '"]'); }
+  function isVisible(el) {
+    if (!el || el.disabled || el.hidden) return false;
+    if (el.closest("[hidden]")) return false;
+    var scr = el.closest(".screen");
+    if (scr && !scr.classList.contains("active")) return false;
+    return true;
+  }
+  function contentFocusables() {
+    if (overlayOpen) return Array.prototype.filter.call($("overlay").querySelectorAll("button"), isVisible);
+    var root = $("screen-" + screen);
+    var items = Array.prototype.filter.call(root.querySelectorAll("button, input, select, textarea"), isVisible);
+    if (!$("preshow").hidden && (screen === "home" || screen === "parks")) items.unshift($("watch-btn"));
+    return items;
+  }
+  function focusFirstContent() {
+    var items = contentFocusables();
+    if (items[0]) items[0].focus();
+    else if (barButton(screen)) barButton(screen).focus();
+  }
+  function spatial(cur, items, dir) {
+    var r = cur.getBoundingClientRect();
+    var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    var best = null, bestScore = Infinity;
+    items.forEach(function (el) {
+      if (el === cur) return;
+      var b = el.getBoundingClientRect();
+      var x = b.left + b.width / 2, y = b.top + b.height / 2;
+      var dx = x - cx, dy = y - cy;
+      if (dir === "left" && dx >= -8) return;
+      if (dir === "right" && dx <= 8) return;
+      if (dir === "up" && dy >= -8) return;
+      if (dir === "down" && dy <= 8) return;
+      var score = (dir === "left" || dir === "right") ? Math.abs(dx) + Math.abs(dy) * 4 : Math.abs(dy) + Math.abs(dx) * 4;
+      if (score < bestScore) { bestScore = score; best = el; }
+    });
+    return best;
+  }
+  function moveFocus(dir) {
+    var cur = document.activeElement;
+    var onBar = cur && cur.closest && cur.closest("#bar");
+    if (!overlayOpen && onBar) {
+      var btns = barButtons();
+      var i = btns.indexOf(cur);
+      if (i < 0) i = 0;
+      if (dir === "left") btns[Math.max(0, i - 1)].focus();
+      else if (dir === "right") btns[Math.min(btns.length - 1, i + 1)].focus();
+      else if (dir === "up") focusFirstContent();
+      return;
+    }
+    var items = contentFocusables();
+    if (!items.length) {
+      if (dir === "down" && barButton(screen)) barButton(screen).focus();
+      return;
+    }
+    if (items.indexOf(cur) < 0) { items[0].focus(); return; }
+    var next = spatial(cur, items, dir);
+    if (next) { next.focus(); next.scrollIntoView({ block: "nearest", inline: "nearest" }); }
+    else if (dir === "down" && !overlayOpen && barButton(screen)) barButton(screen).focus();
+  }
+
+  function showScreen(name) {
+    if (screen !== name) {
+      if (name === "settings") lastScreen = screen;
+      else if (screen !== "settings") lastScreen = screen;
+    }
+    if (screen === "fireworks" && name !== "fireworks") stopFireworks();
+    if (screen === "countdown" && name !== "countdown") stopSky();
+    if (name !== "fireworks" && fwAutoUntil && name !== screen) {
+      /* leaving during an automatic show cancels the forced return */
+      if (screen === "fireworks") { fwAutoUntil = 0; autoSessionStart = 0; }
+    }
+    screen = name;
+    document.querySelectorAll(".screen").forEach(function (s) {
+      var on = s.id === "screen-" + name;
+      s.classList.toggle("active", on);
+      s.setAttribute("aria-hidden", on ? "false" : "true");
+    });
+    barButtons().forEach(function (b) {
+      b.setAttribute("aria-current", b.getAttribute("data-screen") === name ? "page" : "false");
+    });
+    $("stage").setAttribute("data-screen", name);
+    if (name === "settings") fillSettings();
+    if (name === "parks") renderBoard(false);
+    if (name === "countdown") startSky();
+    if (name === "fireworks") startFireworks();
+    renderChrome();
+    focusFirstContent();
+    pokeHud();
+  }
+
+  var hudTimer = null;
+  function pokeHud() {
+    $("stage").classList.remove("hud-hide");
+    clearTimeout(hudTimer);
+    hudTimer = setTimeout(function () {
+      $("stage").classList.add("hud-hide");
+      var cur = document.activeElement;
+      if (cur && cur.closest && cur.closest("#bar")) focusFirstContent();
+    }, 10000);
+  }
+
+  function onActivate() {
+    var cur = document.activeElement;
+    var info = currentShow();
+    var bannerUp = !$("preshow").hidden && info.phase === "soon";
+    if (bannerUp && cur && cur.closest && cur.closest("#bar") && cur.getAttribute("data-screen") === screen && (screen === "home" || screen === "parks")) {
+      watchFireworks();
+      return;
+    }
+    if (cur && typeof cur.click === "function" && cur !== document.body) cur.click();
+  }
+
+  function isEditing(el) {
+    return el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA");
+  }
+
+  function onKey(e) {
+    var k = e.keyCode || e.which;
+    var dir = null;
+    if (k === 37 || k === 21) dir = "left";
+    else if (k === 38 || k === 19) dir = "up";
+    else if (k === 39 || k === 22) dir = "right";
+    else if (k === 40 || k === 20) dir = "down";
+    pokeHud();
+    if (dir) {
+      e.preventDefault();
+      e.stopPropagation();
+      moveFocus(dir);
+      return;
+    }
+    if (k === 13 || k === 23) {
+      if (e.repeat) return;
+      e.preventDefault();
+      onActivate();
+      return;
+    }
+    if (k === 8 && isEditing(e.target)) return;
+    if (k === 8 || k === 27 || k === 4 || k === 111) {
+      if (e.repeat) return;
+      e.preventDefault();
+      if (overlayOpen) { closeOverlay(); return; }
+      if (!$("preshow").hidden) { dismissBanner(); return; }
+      if (screen === "settings") { showScreen(lastScreen && lastScreen !== "settings" ? lastScreen : "home"); return; }
+      if (screen !== "home") showScreen("home");
+      return;
+    }
+    if (k === 85 || k === 179 || k === 126 || k === 127 || k === 86) {
+      e.preventDefault();
+      if (screen === "fireworks" && (k === 85 || k === 179)) { toggleSound(fw.player, $("fw-unmute")); return; }
+      if (k === 126) userPaused = false;
+      else if (k === 127 || k === 86) userPaused = true;
+      else userPaused = !userPaused;
+      renderBoard(false);
+      return;
+    }
+    if ((k === 87 || k === 176) && screen === "parks" && mode === "board" && !overlayOpen) { e.preventDefault(); go(1); }
+    if ((k === 88 || k === 177) && screen === "parks" && mode === "board" && !overlayOpen) { e.preventDefault(); go(-1); }
+  }
+
+  function renderDynamic() {
+    renderChrome();
+    renderHome();
+    renderResort();
+    renderCountdown();
+    if (screen === "parks") renderBoard(false);
+  }
+
+  /* ---------- boot ---------- */
+  function fit() {
+    var w = window.innerWidth || document.documentElement.clientWidth;
+    var h = window.innerHeight || document.documentElement.clientHeight;
+    var s = Math.min(w / 1920, h / 1080);
+    var st = $("stage").style;
+    st.transform = "scale(" + s + ")";
+    st.left = Math.round((w - 1920 * s) / 2) + "px";
+    st.top = Math.round((h - 1080 * s) / 2) + "px";
+  }
+
+  function boot() {
+    if (cfg.fx) document.body.classList.add("fx");
+    history.replaceState({ sign: "base" }, "");
+    var stars = "";
+    var n = cfg.fx ? 48 : 28;
+    for (var i = 0; i < n; i++) {
+      var sz = (1 + Math.random() * 3).toFixed(1);
+      var delay = "-" + (Math.random() * 4).toFixed(2) + "s";
+      var dur = (3 + Math.random() * 4).toFixed(1) + "s";
+      stars += '<div class="star" style="left:' + Math.floor(Math.random() * 1920) + "px;top:" + Math.floor(Math.random() * 700) + "px;width:" + sz + "px;height:" + sz +
+        "px;animation-delay:" + delay + ";animation-duration:" + dur + '"></div>';
+    }
+    $("stars").innerHTML = stars;
+    barButtons().forEach(function (b) {
+      b.addEventListener("click", function () { showScreen(b.getAttribute("data-screen")); });
+    });
+    $("watch-btn").addEventListener("click", watchFireworks);
+    $("mode-board").addEventListener("click", function () { mode = "board"; renderBoard(false); });
+    $("mode-spot").addEventListener("click", function () {
+      mode = "spot";
+      if (!spotName) {
+        var rows = buildRows(keys[pi]);
+        spotName = rows[0] ? rows[0].n : "";
+      }
+      renderBoard(false);
+    });
+    $("mode-pick").addEventListener("click", openRides);
+    $("count-edit").addEventListener("click", function () { showScreen("settings"); });
+    $("set-rot-minus").addEventListener("click", function () {
+      draftRotate = clamp(draftRotate - 5, 10, 300);
+      $("set-rot").textContent = String(draftRotate);
+    });
+    $("set-rot-plus").addEventListener("click", function () {
+      draftRotate = clamp(draftRotate + 5, 10, 300);
+      $("set-rot").textContent = String(draftRotate);
+    });
+    $("set-scroll").addEventListener("click", function () {
+      var on = $("set-scroll").getAttribute("aria-pressed") !== "true";
+      $("set-scroll").setAttribute("aria-pressed", on ? "true" : "false");
+      $("set-scroll").textContent = on ? "Autoscroll on" : "Autoscroll off";
+    });
+    $("set-fwauto").addEventListener("click", function () {
+      var on = $("set-fwauto").getAttribute("aria-pressed") !== "true";
+      $("set-fwauto").setAttribute("aria-pressed", on ? "true" : "false");
+      $("set-fwauto").textContent = on ? "Fireworks auto-switch on" : "Fireworks auto-switch off";
+    });
+    $("set-save").addEventListener("click", saveSettings);
+    $("fw-unmute").addEventListener("click", function () { toggleSound(fw.player, $("fw-unmute")); });
+    document.querySelector(".fw-unmute-2").addEventListener("click", function () { toggleSound(fw.player2, document.querySelector(".fw-unmute-2")); });
+    $("fw-next").addEventListener("click", function () {
+      if (fw.mode === "none") { fw.index = 0; fw.candidates = null; beginSearch(); return; }
+      advance();
+    });
+    $("fw-multi").addEventListener("click", function () { fw.multi = !fw.multi; applyMulti(); });
+    $("fw-retry").addEventListener("click", function () { fw.index = 0; fw.candidates = null; beginSearch(); });
+
+    window.addEventListener("keydown", onKey, true);
+    window.addEventListener("resize", fit);
+    fit();
+    renderDynamic();
+    barButton("home").setAttribute("aria-current", "page");
+    barButton("home").focus();
+    pokeHud();
+    refreshAll();
+    setInterval(function () {
+      renderChrome();
+      if (screen === "countdown") renderCountdown();
+      if (screen === "parks") renderHours(keys[pi]);
+    }, 1000);
+    setInterval(function () {
+      if (rotationPaused()) { slideStart += 250; }
+      var el = Date.now() - slideStart;
+      if (screen === "parks" && mode === "board") $("prog").style.width = Math.min(100, el / slideDur * 100) + "%";
+      if (rotationPaused() || el < slideDur) return;
+      if (keys.length === 1 && pagesFor(keys[0]) === 1) { slideStart = Date.now(); renderBoard(false); return; }
+      go(1);
+    }, 250);
+    setInterval(function () {
+      var d = local(Date.now());
+      if (d.getUTCHours() === 4 && d.getUTCMinutes() === 0) location.reload();
+    }, 60000);
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+})();
