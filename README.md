@@ -49,7 +49,7 @@ Home and Parks show a line like `Fireworks tonight at 8:00 PM`. About 10 minutes
 
 ## YouTube streams
 
-There is no official 24/7 castle camera. The page tries these channels in order:
+There is no official 24/7 castle camera. The sign tries Walt Disney World channels from `data/fireworks-channels.json`, most reliable first. The first five are the ones this sign already used. The rest were added after checking each channel’s public Streams tab on 2026-12-13. Disneyland-primary channels are not in the file. Notes in the JSON say what was live and when. The TV shows the channel name above the player.
 
 | Channel | Channel ID |
 | --- | --- |
@@ -58,20 +58,32 @@ There is no official 24/7 castle camera. The page tries these channels in order:
 | GloriaSwansong | `UCvweVVA1L3rFHGhXfDDP6oQ` |
 | Oldmandisney | `UCMZD47KpFn2u-jlJEzk8KmQ` |
 | Fun to be Free | `UCFVMYZTVSjiJ8MeE3O-igkg` |
+| Disney Magic and Mayhem | `UCIJDRyXGSIJCUC-6mUZ3j5g` |
+| Steamboat Wesley | `UCy7VgR5SxnqKb63HMCABHXA` |
+| RON ON THE GO | `UCStgfMG5QH2mhqBA5btOzOw` |
+| Daily FastPass | `UCbcaxxBSf7S9uqF23RajCZQ` |
+| GooToYou! | `UCVnDlQUazl0h6EDBYxwBQTA` |
+| Park Pass TV | `UCHcEMGhDO5zIhI2mHohIA9g` |
+| Ear To Ear Magic | `UCz3IaZoDJghjsWVaZk_XqEQ` |
+| Mouse Talk | `UCvbMrky1ATkElpgDlGD2yQQ` |
+| In The Park Daze | `UCJT197NMc7xe5NIn6xFaWQw` |
+| Marky Mouse | `UCJQmiyRNklxaVOQAkGwuxbw` |
+| Disney Parks with Love - Janel | `UCUE2McDzxy_VDCaZDbcjKsw` |
+| The Weekly Hop | `UC09Gaey5nbuXghOYPbvFWLQ` |
 
-Without an API key it embeds `https://www.youtube.com/embed/live_stream?channel=ID` through the IFrame Player API. Some channels refuse embedding (YouTube errors 150 and 101). On an error, or if nothing is playing after about 15 seconds, the page tries the next channel. If none of them are live it shows **No live stream found yet**, keeps the show time on that card, and tries again every 2 minutes. It does not scrape YouTube and it does not restream.
+Without an API key it embeds `https://www.youtube.com/embed/live_stream?channel=ID` through the IFrame Player API, one channel at a time. The player stays visible and at least 760×428 (1280×720 in the single view). Nothing is drawn on top of it. Playback starts muted. **Next channel** skips to the following channel. YouTube errors (including 150 and 101) skip immediately. If the player is still not playing after about 15 seconds, or after a longer wait while it is buffering, the page tries the next channel. The name above the player changes with each try, and stays as the channel name once a stream is playing. If none of them are live it shows **No live stream found yet**, keeps the show time on that card, and tries again every 2 minutes. It does not scrape YouTube and it does not restream.
 
-To change the list, edit the `CHANNELS` array at the top of `js/app.js`, or pass `channels=` with a comma-separated list of channel IDs (the `UC…` values).
+To change the list, edit `data/fireworks-channels.json`. If that file cannot be read, the sign uses the original five channels hard-coded in `js/app.js`. `channels=` still overrides the list with a comma-separated set of channel IDs.
 
 ### YouTube Data API key
 
-`ytkey` is optional. When it is set, the page asks the Data API which of those channels are actually live, then embeds the video by ID:
+`ytkey` is optional. When it is set, the page searches the Data API for a live video on these channels before it tries blind embeds:
 
 1. In Google Cloud, enable **YouTube Data API v3** and create an API key. Restrict the key to that API.
 2. Add it only on the TV’s URL: `&ytkey=YOUR_KEY`. It is not written to `localStorage`.
-3. For each channel the page reads the uploads playlist (`playlistItems`, playlist id `UU` + the rest of the channel id), then `videos.list` with `snippet` and `liveStreamingDetails`. Those are inexpensive calls.
-4. A live video whose title matches `fireworks`, `happily ever after`, or `magic kingdom` is preferred. If none match, any live video from the list is used, still in channel order.
-5. If the key is rejected, the page falls back to the `live_stream?channel=` embeds.
+3. For each channel, in the order above, the page calls `search.list` with `type=video` and `eventType=live`. A live title that matches `fireworks`, `happily ever after`, or `magic kingdom` is preferred. Other live videos from the list are kept as backups. The walk stops after six live videos so a busy night does not search every channel. Each search costs about 100 quota units.
+4. If a search call fails, that channel falls back to the uploads playlist (`playlistItems`, playlist id `UU` + the rest of the channel id) and `videos.list` with `snippet` and `liveStreamingDetails`.
+5. The player then tries those live video ids in order. **Next channel** skips to the next one the search found. If the search finds nothing, or the key is rejected, the page falls back to the `live_stream?channel=` embeds.
 
 `yt=VIDEOID` forces one video and does not walk the channel list.
 
@@ -176,7 +188,7 @@ Saved settings include the family name, trip date, resort, plans, park list, rot
 | `api` | `https://api.themeparks.wiki/v1` | Alternate API base |
 | `yt` | empty | YouTube video id to play on the Fireworks screen |
 | `ytkey` | empty | YouTube Data API key. Not stored on the device |
-| `channels` | the list above | Comma-separated channel IDs to try, in order |
+| `channels` | `data/fireworks-channels.json` | Comma-separated channel IDs to try, in order |
 | `demo` | empty | `showtime` holds the 10-minute pre-show banner for a preview |
 
 Example for a signage URL:
@@ -193,6 +205,7 @@ https://ntbonner.github.io/Disney-Wait-Screens/?name=The%20Bonners&trip=2026-12-
 - `js/qrcode.js` — MIT-licensed QR generator (Kazuhiko Arase) for the share code
 - `data/resorts.json` — typical resort activities, restaurants, and each hotel’s music loop
 - `data/parks.json` — area-music loop for each theme park
+- `data/fireworks-channels.json` — Walt Disney World live channels, in the order the Fireworks screen tries them
 - `.nojekyll` — so GitHub Pages serves the files as they are
 
 The board reloads once a day around 4:00 in the sign’s time zone to clear a player that has been up all night.

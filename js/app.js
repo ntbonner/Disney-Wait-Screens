@@ -1,7 +1,8 @@
 /* Resort wait sign — TV web app.
    Static files only. Wait times: ThemeParks.wiki. Fireworks video: YouTube's player.
    Remote: arrows 37–40 (and Android DPAD 19–22), OK 13/23, Back 8/27/4.
-   Change CHANNELS below to add or reorder fireworks streams. */
+   Fireworks channels live in data/fireworks-channels.json.
+   CHANNELS below is the fallback if that file cannot be read. */
 (function () {
   "use strict";
 
@@ -21,6 +22,8 @@
     { id: "UCMZD47KpFn2u-jlJEzk8KmQ", name: "Oldmandisney" },
     { id: "UCFVMYZTVSjiJ8MeE3O-igkg", name: "Fun to be Free" }
   ];
+  var channelCatalog = CHANNELS.map(function (c) { return { id: c.id, name: c.name }; });
+  var channelsReady = Promise.resolve();
 
   var PARKS = {
     mk:    { id: "75ea578a-adc8-4116-a54d-dccb60765ef9", name: "Magic Kingdom", short: "Magic Kingdom", a: "#5b8cff", b: "#b06bff" },
@@ -320,10 +323,27 @@
     try { localStorage.setItem(CACHE_KEY, JSON.stringify({ t: lastOK, data: data, sched: sched })); } catch (e) {}
   }
 
+  function applyChannelFile(j) {
+    var rows = (j && j.channels) || [];
+    var next = [];
+    rows.forEach(function (row) {
+      if (!row || typeof row.channelId !== "string") return;
+      var id = row.channelId.trim();
+      if (!/^UC[\w-]{22}$/.test(id)) return;
+      var name = String(row.name || id).trim();
+      next.push({ id: id, name: name || id });
+    });
+    if (!next.length) return;
+    channelCatalog = next;
+    var screenEl = $("screen-fireworks");
+    if (screenEl) screenEl.setAttribute("data-fw-channels", String(next.length));
+  }
+
   function channelList() {
-    if (!cfg.channels) return CHANNELS.slice();
+    var source = channelCatalog;
+    if (!cfg.channels) return source.slice();
     return cfg.channels.map(function (id) {
-      var known = CHANNELS.filter(function (c) { return c.id === id; })[0];
+      var known = source.filter(function (c) { return c.id === id; })[0];
       return known || { id: id, name: id };
     });
   }
@@ -1442,7 +1462,9 @@
     retryTimer: null,
     multi: false,
     sound: false,
-    usingKey: false
+    usingKey: false,
+    searchTicket: 0,
+    pendingSkip: 0
   };
 
   function setFwStatus(state) {
@@ -1619,8 +1641,44 @@
   }
 
   function advance() {
+    if (fw.usingKey && !fw.candidates) {
+      fw.pendingSkip++;
+      return;
+    }
     fw.index++;
     tryCurrent();
+  }
+
+  function rememberLive(found, ch, videoId, title, channelTitle) {
+    if (!videoId || found.some(function (v) { return v.videoId === videoId; })) return;
+    found.push({
+      videoId: videoId,
+      title: title || "",
+      channel: ch.name || channelTitle || "Live stream",
+      channelId: ch.id,
+      preferred: /fireworks|happily ever after|magic kingdom/i.test(title || "")
+    });
+  }
+
+  function lookupUploads(ch, found) {
+    var playlist = "UU" + ch.id.slice(2);
+    var url = "https://www.googleapis.com/youtube/v3/playlistItems?part=contentDetails&maxResults=6&playlistId=" +
+      encodeURIComponent(playlist) + "&key=" + encodeURIComponent(cfg.ytkey);
+    return getJSON(url).then(function (items) {
+      var ids = (items.items || []).map(function (i) { return i.contentDetails && i.contentDetails.videoId; }).filter(Boolean);
+      if (!ids.length) return;
+      var vurl = "https://www.googleapis.com/youtube/v3/videos?part=snippet,liveStreamingDetails&id=" +
+        ids.join(",") + "&key=" + encodeURIComponent(cfg.ytkey);
+      return getJSON(vurl).then(function (vids) {
+        (vids.items || []).forEach(function (v) {
+          var sn = v.snippet || {};
+          var det = v.liveStreamingDetails;
+          var live = sn.liveBroadcastContent === "live" || (det && det.actualStartTime && !det.actualEndTime);
+          if (!live) return;
+          rememberLive(found, ch, v.id, sn.title || "", sn.channelTitle);
+        });
+      });
+    });
   }
 
   function lookupWithKey() {
@@ -1629,48 +1687,48 @@
     var chain = Promise.resolve();
     list.forEach(function (ch) {
       chain = chain.then(function () {
-        var playlist = "UU" + ch.id.slice(2);
-        var url = "https://www.googleapis.com/youtube/v3/playlistItems?part=contentDetails&maxResults=6&playlistId=" +
-          encodeURIComponent(playlist) + "&key=" + encodeURIComponent(cfg.ytkey);
-        return getJSON(url).then(function (items) {
-          var ids = (items.items || []).map(function (i) { return i.contentDetails && i.contentDetails.videoId; }).filter(Boolean);
-          if (!ids.length) return;
-          var vurl = "https://www.googleapis.com/youtube/v3/videos?part=snippet,liveStreamingDetails&id=" +
-            ids.join(",") + "&key=" + encodeURIComponent(cfg.ytkey);
-          return getJSON(vurl).then(function (vids) {
-            (vids.items || []).forEach(function (v) {
-              var sn = v.snippet || {};
-              var det = v.liveStreamingDetails;
-              var live = sn.liveBroadcastContent === "live" || (det && det.actualStartTime && !det.actualEndTime);
-              if (!live) return;
-              found.push({
-                videoId: v.id,
-                title: sn.title || "",
-                channel: sn.channelTitle || ch.name,
-                preferred: /fireworks|happily ever after|magic kingdom/i.test(sn.title || "")
-              });
-            });
+        if (found.length >= 6) return;
+        var url = "https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&eventType=live&maxResults=3&channelId=" +
+          encodeURIComponent(ch.id) + "&key=" + encodeURIComponent(cfg.ytkey);
+        return getJSON(url).then(function (res) {
+          (res.items || []).forEach(function (item) {
+            var id = item.id && item.id.videoId;
+            var sn = item.snippet || {};
+            if (sn.liveBroadcastContent && sn.liveBroadcastContent !== "live") return;
+            rememberLive(found, ch, id, sn.title || "", sn.channelTitle);
           });
-        }).catch(function () {});
+        }).catch(function () {
+          return lookupUploads(ch, found).catch(function () {});
+        });
       });
     });
     return chain.then(function () {
       var preferred = found.filter(function (v) { return v.preferred; });
-      return (preferred.length ? preferred : found);
+      var rest = found.filter(function (v) { return !v.preferred; });
+      return preferred.concat(rest);
     });
   }
 
   function beginSearch() {
+    var ticket = ++fw.searchTicket;
     clearTimeout(fw.retryTimer);
     fw.index = 0;
     fw.candidates = null;
     fw.usingKey = false;
+    fw.pendingSkip = 0;
     setFwStatus("trying");
     $("fw-card").hidden = true;
     $("fw-tiles").hidden = false;
     $("fw-controls").hidden = false;
     tileMeta(1).querySelector(".live").hidden = true;
     tileMeta(1).querySelector(".who").textContent = "Looking for a live fireworks view…";
+    channelsReady.then(function () {
+      if (ticket !== fw.searchTicket || screen !== "fireworks") return;
+      beginSearchNow();
+    });
+  }
+
+  function beginSearchNow() {
     if (cfg.yt) {
       fw.candidates = [{ videoId: cfg.yt, channel: "Chosen stream", title: "" }];
       tryCurrent();
@@ -1681,16 +1739,21 @@
       lookupWithKey().then(function (list) {
         if (screen !== "fireworks") return;
         if (list && list.length) {
-          fw.candidates = list.map(function (v) { return { videoId: v.videoId, channel: v.channel, title: v.title }; });
-          fw.index = 0;
+          fw.candidates = list.map(function (v) { return { videoId: v.videoId, channel: v.channel, channelId: v.channelId || "", title: v.title }; });
+          fw.index = fw.pendingSkip || 0;
+          fw.pendingSkip = 0;
           tryCurrent();
         } else {
           fw.usingKey = false;
           fw.candidates = null;
+          fw.index = fw.pendingSkip || 0;
+          fw.pendingSkip = 0;
           tryCurrent();
         }
       }).catch(function () {
         fw.usingKey = false;
+        fw.index = fw.pendingSkip || 0;
+        fw.pendingSkip = 0;
         tryCurrent();
       });
       return;
@@ -1710,7 +1773,7 @@
         return tryCurrent();
       }
       var c = fw.candidates[fw.index];
-      spec = { videoId: c.videoId };
+      spec = { videoId: c.videoId, channelId: c.channelId || "" };
       label = c.channel || c.title || "Live stream";
     } else {
       var list = channelList();
@@ -1719,6 +1782,7 @@
       spec = { channelId: ch.id };
       label = ch.name;
     }
+    $("screen-fireworks").setAttribute("data-fw-channel", spec.channelId || "");
     tileMeta(1).querySelector(".live").hidden = true;
     tileMeta(1).querySelector(".who").textContent = "Trying " + label + "…";
     $("screen-fireworks").setAttribute("data-fw-tries", String((+$("screen-fireworks").getAttribute("data-fw-tries") || 0) + 1));
@@ -1735,7 +1799,13 @@
 
   function startSecond(primaryLabel) {
     var list = channelList();
-    var ch = list.filter(function (c) { return c.name !== primaryLabel && c.id !== primaryLabel; })[0] || list[1] || list[0];
+    var ch = null;
+    var start = fw.index + 1;
+    var i;
+    for (i = 0; i < list.length; i++) {
+      var cand = list[(start + i) % list.length];
+      if (cand && cand.name !== primaryLabel) { ch = cand; break; }
+    }
     if (!ch) return;
     var my = ++fw.attempt2;
     $("fw-tile-2").hidden = false;
@@ -2586,6 +2656,7 @@
       if (fw.mode === "none") { fw.index = 0; fw.candidates = null; beginSearch(); return; }
       advance();
     });
+    $("fw-next").setAttribute("aria-label", "Skip to the next live channel");
     $("fw-multi").addEventListener("click", function () { fw.multi = !fw.multi; applyMulti(); });
     $("fw-retry").addEventListener("click", function () { fw.index = 0; fw.candidates = null; beginSearch(); });
 
@@ -2601,6 +2672,10 @@
       if (cfg.musicStarted) syncMusicSource();
       else showMusicHint(true, "start");
     }
+    channelsReady = fetch("data/fireworks-channels.json").then(function (res) {
+      if (!res.ok) throw new Error("channels");
+      return res.json();
+    }).then(applyChannelFile).catch(function () {});
     fetch("data/parks.json").then(function (res) { return res.json(); }).then(function (j) {
       parkMusic = (j && j.parks) || {};
       if (screen === "parks") syncMusicSource();

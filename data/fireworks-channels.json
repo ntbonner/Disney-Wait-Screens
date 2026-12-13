@@ -1,0 +1,90 @@
+{
+  "note": "Walt Disney World live channels, most reliable first. The sign tries them in this order. Edit name, channelId, or notes, then reload the TV. Leave out Disneyland and other Disney resorts. Checked 2026-12-13 from each channel's public Streams tab (channel id from YouTube externalId). Notes are for editing this file; the TV shows the name only.",
+  "channels": [
+    {
+      "name": "ResortTV1",
+      "channelId": "UCAjpFyA7FCRoGOuj5i4kq9g",
+      "notes": "Existing first choice. Streams tab on 2026-12-13: a live about 20 minutes earlier, plus Walt Disney World streams dated 12/11 (Mickey's Very Merry Christmas Party), 12/9 (Disney Springs), and 12/7 (Magic Kingdom resorts). Also covers Universal Orlando sometimes."
+    },
+    {
+      "name": "Tony o Tower",
+      "channelId": "UCuQTzvsd_G7BxzISFgB-hxA",
+      "notes": "Existing. Streams tab on 2026-12-13: live about 35 minutes earlier. Recent titles are Magic Kingdom rope drop through Happily Ever After and Starlight, plus EPCOT and Hollywood Studios nights. No Disneyland in that tab."
+    },
+    {
+      "name": "GloriaSwansong",
+      "channelId": "UCvweVVA1L3rFHGhXfDDP6oQ",
+      "notes": "Existing. Streams tab on 2026-12-13: live about 1 hour earlier from Magic Kingdom (Christmas, fireworks, Disney Starlight). Upcoming Hollywood Studios to EPCOT. Handle is @DisneySwan."
+    },
+    {
+      "name": "Oldmandisney",
+      "channelId": "UCMZD47KpFn2u-jlJEzk8KmQ",
+      "notes": "Existing. Streams tab on 2026-12-13: live about 20 minutes earlier, with Magic Kingdom Happily Ever After and Starlight, EPCOT Luminous, and Hollywood Studios Fantasmic. Channel describes itself as Disney World. No Disneyland in that tab."
+    },
+    {
+      "name": "Fun to be Free",
+      "channelId": "UCFVMYZTVSjiJ8MeE3O-igkg",
+      "notes": "Existing. John and Mary, Walt Disney World. Streams tab on 2026-12-13: last live about 8 days earlier, Magic Kingdom and EPCOT Christmas walks. No Disneyland in that tab."
+    },
+    {
+      "name": "Disney Magic and Mayhem",
+      "channelId": "UCIJDRyXGSIJCUC-6mUZ3j5g",
+      "notes": "Added. Streams tab on 2026-12-13: EPCOT Christmas live about 1 minute earlier, including Candlelight Processional and Luminous fireworks. No Disneyland in that tab."
+    },
+    {
+      "name": "Steamboat Wesley",
+      "channelId": "UCy7VgR5SxnqKb63HMCABHXA",
+      "notes": "Added. Channel title says LIVE from Disney World. Streams tab on 2026-12-13: EPCOT night walk streamed about 1 hour earlier, and Hollywood Studios after dark. No Disneyland in that tab."
+    },
+    {
+      "name": "RON ON THE GO",
+      "channelId": "UCStgfMG5QH2mhqBA5btOzOw",
+      "notes": "Added. Streams tab on 2026-12-13 showed a live Jollywood Nights stream at Hollywood Studios (12/12/2026) and a Magic Kingdom Saturday stream the same day. Older items mention Disneyland; the current lives are Walt Disney World."
+    },
+    {
+      "name": "Daily FastPass",
+      "channelId": "UCbcaxxBSf7S9uqF23RajCZQ",
+      "notes": "Added. Streams tab on 2026-12-13: EPCOT cookie stroll streamed 1 day earlier (12/11/2026) and Magic Kingdom rope drop on 12/10/2026. No Disneyland in that tab."
+    },
+    {
+      "name": "GooToYou!",
+      "channelId": "UCVnDlQUazl0h6EDBYxwBQTA",
+      "notes": "Added. Matt and Goo. Streams tab on 2026-12-13: Magic Kingdom morning livestream streamed 1 day earlier, and a Disney World pin-trading live. Mostly Walt Disney World, with some Universal Orlando."
+    },
+    {
+      "name": "Park Pass TV",
+      "channelId": "UCHcEMGhDO5zIhI2mHohIA9g",
+      "notes": "Added. Kristen and Adam. Streams tab on 2026-12-13: Mickey's Very Merry Christmas Party at Walt Disney World streamed 1 day earlier, plus a holiday resort hop. A few older Disneyland mentions; recent lives are Walt Disney World."
+    },
+    {
+      "name": "Ear To Ear Magic",
+      "channelId": "UCz3IaZoDJghjsWVaZk_XqEQ",
+      "notes": "Added. Streams tab on 2026-12-13: EPCOT Festival of the Holidays live dated 12/12/2026, and a Magic Kingdom stream scheduled for 12/14/2026. Also streams Universal Orlando. No Disneyland in that tab."
+    },
+    {
+      "name": "Mouse Talk",
+      "channelId": "UCvbMrky1ATkElpgDlGD2yQQ",
+      "notes": "Added. Melissa and Walt. Streams tab on 2026-12-13: Animal Kingdom Christmas morning walk streamed about 12 hours earlier, and a Magic Kingdom early walk scheduled the same morning. Also streams Universal Orlando. Describes itself as live from the Orlando parks."
+    },
+    {
+      "name": "In The Park Daze",
+      "channelId": "UCJT197NMc7xe5NIn6xFaWQw",
+      "notes": "Added. Michael and Laura. Channel says weekday evening and weekend morning lives from Walt Disney World. Streams tab on 2026-12-13: EPCOT at Christmas streamed 2 days earlier (12/10) and Magic Kingdom crowds streamed 6 days earlier (12/6). Some lives are off-property or Universal."
+    },
+    {
+      "name": "Marky Mouse",
+      "channelId": "UCJQmiyRNklxaVOQAkGwuxbw",
+      "notes": "Added. Marky and Eva. Streams tab on 2026-12-13: Magic Kingdom live with a parade streamed 7 days earlier, and a drive from MCO into Disney World. No Disneyland in that tab."
+    },
+    {
+      "name": "Disney Parks with Love - Janel",
+      "channelId": "UCUE2McDzxy_VDCaZDbcjKsw",
+      "notes": "Added. Streams tab on 2026-12-13: Walt Disney World holiday stream dated 12/09/2026 (streamed 3 days earlier) and park hopping on 12/08/2026. Some older Disneyland items; the latest lives are Walt Disney World."
+    },
+    {
+      "name": "The Weekly Hop",
+      "channelId": "UC09Gaey5nbuXghOYPbvFWLQ",
+      "notes": "Added. Eric and Monica. Streams tab on 2026-12-13 includes a Magic Kingdom live with rides, shows, parades, and fireworks, plus a 4K EPCOT Candlelight live. The newest item that day was Universal Orlando (about 20 hours earlier). No Disneyland in that tab."
+    }
+  ]
+}
