@@ -91,7 +91,7 @@ To change the list, edit `data/fireworks-channels.json`. If that file cannot be 
 
 Music is off until someone presses **Music** (or OK on that button). Browsers block autoplay with sound, so the first start has to be a remote press. After that the choice is remembered. If the next visit cannot start audio on its own, the screen says **Press OK to start music**.
 
-The **Music** button cycles Off → Loop'd → Atmospheres → Sorcerer Radio → Off. **−** and **+** change the volume. The same stations are buttons in Settings. Fireworks pauses every source, including a resort or park loop, and the previous music resumes when you leave that screen.
+The **Music** button cycles Off → Loop'd → Atmospheres → Sorcerer Radio → Off. **−** and **+** on the bar, labeled **Magic Noise Level**, raise and lower the level. The same control is in Settings. Pressing either one shows **Magic Noise Level 60%** (with the current number). The same stations are buttons in Settings. Fireworks pauses every source, including a resort or park loop, and the previous music resumes when you leave that screen.
 
 **Match music to park/resort** is on by default once music is on. On the Parks screen the visible 220×220 player switches to that park’s area loop when the park changes (rotation or remote). On the Resort screen it switches to that hotel’s loop. The same video is not restarted if the park or resort did not change. Leaving those screens returns to the radio station or your own `musicyt`. If a park or resort has no verified id, the radio keeps playing. `matchmusic=0` turns matching off. `resortmusic=0` still works and means the same thing. If YouTube will not unmute without another gesture, the screen says **Press OK for park music** or **Press OK for resort music**.
 
@@ -170,7 +170,7 @@ Saved settings include the family name, trip date, resort, plans, park list, rot
 | `musicurl` | Loop'd stream | Custom HTTPS radio URL |
 | `musicyt` | empty | YouTube video id or playlist id (`PL…`) used when not matching a park or resort |
 | `matchmusic` | `1` | `0` keeps the radio or your own YouTube id instead of switching with the park or resort. `resortmusic=0` is the same switch |
-| `vol` | `40` | Music volume, 0–100 |
+| `vol` | `40` | Magic Noise Level, 0–100. The parameter name stays `vol` |
 | `parks` | `mk,epcot,hs,ak` | Parks to rotate, in order. Aliases: `magic`, `hollywood`, `dhs`, `animal`, `dak` |
 | `rotate` | `25` | Seconds per board page (10–300). With more than one page, each page gets a share of this |
 | `autoscroll` or `scroll` | `1` | `0` stops the board advancing on its own |
