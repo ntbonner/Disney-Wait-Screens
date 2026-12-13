@@ -46,6 +46,14 @@
   var DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   var STORE_KEY = "wsign_settings";
+  var PLAN_TYPES = [
+    { id: "park", label: "Park Day", icon: "🏰", color: "#5b8cff" },
+    { id: "restaurant", label: "Restaurant", icon: "🍽️", color: "#ff9a2e" },
+    { id: "resort", label: "Resort Day", icon: "🏨", color: "#22d3c5" },
+    { id: "food", label: "Food Plan", icon: "🍦", color: "#b06bff" },
+    { id: "ll", label: "Lightning Lane", icon: "⚡", color: "#ffd978" },
+    { id: "other", label: "Other", icon: "✨", color: "#d6dcff" }
+  ];
   var CACHE_KEY = "wsign_cache";
 
   function $(id) { return document.getElementById(id); }
@@ -150,13 +158,9 @@
     if (isNaN(vol)) vol = 40;
     var resort = stored.resort || "contemporary";
     if (has(Q, "resort")) resort = String(Q.resort || "").toLowerCase().replace(/[^a-z0-9-]/g, "");
-    var plans = stored.plans || "";
-    if (has(Q, "plans")) plans = String(Q.plans || "").replace(/\|/g, "\n");
     var matchMusic = stored.matchMusic !== false && stored.resortMusic !== false;
     if (has(Q, "matchmusic")) matchMusic = Q.matchmusic !== "0";
     else if (has(Q, "resortmusic")) matchMusic = Q.resortmusic !== "0";
-    var dining = stored.dining || "";
-    if (has(Q, "dining")) dining = String(Q.dining || "").replace(/;/g, "\n");
     var refreshMin = parseFloat(Q.refresh);
     if (isNaN(refreshMin)) refreshMin = 5;
     var cols = parseFloat(Q.cols);
@@ -177,8 +181,7 @@
       vol: clamp(vol, 0, 100),
       musicStarted: stored.musicStarted === true,
       resort: resort,
-      plans: String(plans || "").slice(0, 500),
-      dining: String(dining || "").slice(0, 800),
+      planItems: collectPlanItems(stored, Q, trip),
       ll: Q.ll === "1",
       matchMusic: matchMusic,
       parks: parks,
@@ -206,6 +209,10 @@
 
   var cfg = buildConfig();
   var ZONE = ZONES[cfg.zoneKey];
+  cfg.planItems.forEach(function (p) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(p.date)) p.date = cfg.trip || todayStr();
+  });
+  if (!Array.isArray(loadStored().planItems)) patchStored({ planItems: cfg.planItems, plans: "", dining: "" });
   (function rememberUrl() {
     var patch = {};
     if (has(Q, "name") || has(Q, "family")) patch.name = cfg.name;
@@ -216,8 +223,11 @@
     if (has(Q, "musicyt")) patch.musicyt = cfg.musicyt;
     if (has(Q, "vol")) patch.vol = cfg.vol;
     if (has(Q, "resort")) patch.resort = cfg.resort;
-    if (has(Q, "plans")) patch.plans = cfg.plans;
-    if (has(Q, "dining")) patch.dining = cfg.dining;
+    if (has(Q, "plans") || has(Q, "dining")) {
+      patch.planItems = cfg.planItems;
+      patch.plans = "";
+      patch.dining = "";
+    }
     if (has(Q, "matchmusic") || has(Q, "resortmusic")) patch.matchMusic = cfg.matchMusic;
     if (Object.keys(patch).length) patchStored(patch);
   })();
@@ -681,6 +691,7 @@
     var box = $("home-cards");
     box.innerHTML = "";
     keys.forEach(function (k) { box.appendChild(makeCard(k, false)); });
+    renderHomePlans();
   }
 
   var resortList = [];
@@ -688,9 +699,6 @@
   function currentResort() {
     var found = resortList.filter(function (r) { return r.id === cfg.resort; })[0];
     return found || resortList[0] || null;
-  }
-  function planLines() {
-    return String(cfg.plans || "").split(/\n/).map(function (s) { return s.replace(/^\s+|\s+$/g, ""); }).filter(Boolean);
   }
   function renderResort() {
     if (guard("resort", function () { renderResortNow(); })) {
@@ -760,19 +768,22 @@
     });
     var resBox = $("resort-res");
     resBox.innerHTML = "";
-    var mine = ourReservations().filter(function (item) { return resortMatches(item.place, r); });
-    var upcoming = nextReservation(mine);
-    if (!mine.length) {
+    var mine = sortedPlans().filter(function (item) { return planMatchesResort(item, r); });
+    var upcoming = nextPlan(mine);
+    if (!upcoming) {
       var none = document.createElement("li");
-      none.textContent = "No reservations saved for this resort.";
+      none.textContent = "No plans saved for this resort.";
       resBox.appendChild(none);
-    }
-    mine.forEach(function (item) {
+    } else {
       var li = document.createElement("li");
-      li.className = upcoming && item === upcoming ? "res-item next" : "res-item";
-      li.textContent = item.time + " · " + item.name + (upcoming && item === upcoming ? " · " + countdownLabel(item.at) : "");
+      li.className = "res-item next";
+      li.appendChild(document.createTextNode(planSummary(upcoming) + " · "));
+      var sm = document.createElement("span");
+      sm.setAttribute("data-countdown", String(planAt(upcoming) || ""));
+      sm.textContent = countdownLabel(planAt(upcoming));
+      li.appendChild(sm);
       resBox.appendChild(li);
-    });
+    }
     var eats = $("resort-eats");
     eats.innerHTML = "";
     (r.restaurants || []).forEach(function (name) {
@@ -782,16 +793,15 @@
     });
     drawQr($("resort-qr"), r.diningUrl || "https://disneyworld.disney.go.com/dining/");
     var plans = $("resort-plans");
-    plans.innerHTML = "";
-    var lines = planLines();
-    if (!lines.length) {
+    plans.textContent = "";
+    if (!mine.length) {
       var empty = document.createElement("li");
-      empty.textContent = "No family plans yet. Add them in Settings.";
+      empty.textContent = "No plans for this resort yet. Add them in Settings.";
       plans.appendChild(empty);
     }
-    lines.forEach(function (line) {
+    mine.forEach(function (item) {
       var li = document.createElement("li");
-      li.textContent = line;
+      li.textContent = typeMeta(item.type).icon + " " + shortPlanDate(item.date) + " · " + formatPlanTime(item) + (item.note ? " · " + item.note : "") + (planPlace(item) && item.type !== "resort" ? " · " + planPlace(item) : "");
       plans.appendChild(li);
     });
     var acts = $("resort-acts");
@@ -827,6 +837,7 @@
     else num = "You’re here!";
     $("count-num").textContent = num;
     $("count-date").textContent = cfg.trip ? longDate(cfg.trip) : "Add a trip date in Settings, or with ?trip=YYYY-MM-DD";
+    renderTripPlans();
   }
 
   /* ---------- parks board ---------- */
@@ -900,16 +911,269 @@
     var offset = ZONE.std + (isDST(Date.now()) ? 1 : 0);
     return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), h, min) - offset * 3600000;
   }
-  function ourReservations() {
+  function typeMeta(id) {
+    return PLAN_TYPES.filter(function (t) { return t.id === id; })[0] || PLAN_TYPES[5];
+  }
+  function trimText(value, max) {
+    return String(value == null ? "" : value).replace(/^\s+|\s+$/g, "").slice(0, max || 80);
+  }
+  function normalizePlan(raw, fallbackDate) {
+    if (!raw || typeof raw !== "object") return null;
+    var type = raw.y || raw.type || "other";
+    if (!PLAN_TYPES.some(function (t) { return t.id === type; })) type = "other";
+    var date = raw.d || raw.date || "";
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) date = fallbackDate || "";
+    var time = raw.t || raw.time || "";
+    var allDay = raw.a === 1 || raw.a === true || raw.allDay === true;
+    if (!/^\d{2}:\d{2}$/.test(time)) { time = ""; allDay = true; }
+    if (allDay) time = "";
+    var id = trimText(raw.i || raw.id || "", 24).replace(/[^A-Za-z0-9]/g, "");
+    if (!id) id = "p" + Math.random().toString(36).slice(2, 10);
+    return {
+      id: id,
+      date: date,
+      time: time,
+      allDay: allDay,
+      type: type,
+      where: trimText(raw.w != null ? raw.w : raw.where, 80),
+      park: trimText(raw.p != null ? raw.p : raw.park, 40),
+      note: trimText(raw.n != null ? raw.n : raw.note, 80)
+    };
+  }
+  function packPlan(p) {
+    return { i: p.id, d: p.date, t: p.allDay ? "" : p.time, a: p.allDay ? 1 : 0, y: p.type, w: p.where || "", p: p.park || "", n: p.note || "" };
+  }
+  function utf8ToB64url(str) {
+    var bytes = new TextEncoder().encode(str);
+    var bin = "";
+    for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+  function b64urlToUtf8(str) {
+    var b64 = String(str || "").replace(/-/g, "+").replace(/_/g, "/");
+    while (b64.length % 4) b64 += "=";
+    var bin = atob(b64);
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  }
+  function decodePlansParam(raw) {
+    if (!raw) return null;
+    try {
+      var data = JSON.parse(b64urlToUtf8(raw));
+      if (!Array.isArray(data)) return null;
+      return data.map(function (row) { return normalizePlan(row, ""); }).filter(Boolean);
+    } catch (e) { return null; }
+  }
+  function encodePlansParam(list) {
+    if (!list || !list.length) return "";
+    return utf8ToB64url(JSON.stringify(list.map(packPlan)));
+  }
+  function looseTime(text) {
+    var m = /(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)?/i.exec(text || "");
+    if (!m) return { time: "", allDay: true };
+    var h = +m[1], min = +(m[2] || 0), ap = (m[3] || "").toLowerCase().replace(/\./g, "");
+    if (ap === "pm" && h < 12) h += 12;
+    if (ap === "am" && h === 12) h = 0;
+    if (h > 23 || min > 59) return { time: "", allDay: true };
+    return { time: pad(h) + ":" + pad(min), allDay: false };
+  }
+  function legacyTextPlans(text) {
+    return String(text || "").split(/\||\n/).map(function (s) { return trimText(s, 80); }).filter(Boolean).map(function (line) {
+      return normalizePlan({ type: "other", note: line, allDay: true, date: "" }, "");
+    });
+  }
+  function legacyDining(text) {
+    var alias = { magickingdom: "mk", magic: "mk", mk: "mk", epcot: "epcot", hollywoodstudios: "hs", hollywood: "hs", dhs: "hs", studios: "hs", animalkingdom: "ak", animal: "ak", dak: "ak", ak: "ak" };
     var out = [];
-    String(cfg.dining || "").split(/\n|;/).forEach(function (line) {
-      try {
-        var parts = line.split("|").map(function (s) { return s.replace(/^\s+|\s+$/g, ""); });
-        if (!parts[1]) return;
-        out.push({ time: parts[0] || "", name: parts[1], place: parts[2] || "", at: reservationWhen(parts[0] || "") });
-      } catch (e) {}
+    String(text || "").split(/\n|;/).forEach(function (line) {
+      var parts = line.split("|").map(function (s) { return trimText(s, 80); });
+      if (!parts[0] && !parts[1]) return;
+      var when = looseTime(parts[0] || "");
+      var place = parts[2] || "";
+      var flat = place.toLowerCase().replace(/[^a-z0-9]/g, "");
+      var park = alias[flat] || "";
+      out.push(normalizePlan({
+        type: "restaurant",
+        date: "",
+        time: when.time,
+        allDay: when.allDay,
+        where: parts[1] || "",
+        park: park || place,
+        note: parts[1] ? "" : (parts[0] || "")
+      }, ""));
     });
     return out;
+  }
+  function dedupePlans(list) {
+    var seen = {}, out = [];
+    list.forEach(function (p) {
+      if (!p) return;
+      var sig = p.id + "|" + p.date + "|" + p.time + "|" + p.type + "|" + p.where + "|" + p.note;
+      if (seen[sig] || seen[p.id]) return;
+      seen[sig] = true;
+      seen[p.id] = true;
+      out.push(p);
+    });
+    return out;
+  }
+  function collectPlanItems(stored, Q, trip) {
+    var urlPlans = has(Q, "plans") ? decodePlansParam(Q.plans) : null;
+    var urlLegacy = has(Q, "plans") && !urlPlans ? legacyTextPlans(String(Q.plans || "").replace(/\|/g, "\n")) : [];
+    var urlDining = has(Q, "dining") ? legacyDining(String(Q.dining || "").replace(/;/g, "\n")) : [];
+    var list;
+    if (urlPlans || urlLegacy.length || urlDining.length) list = (urlPlans || urlLegacy).concat(urlDining);
+    else if (Array.isArray(stored.planItems)) list = stored.planItems.map(function (row) { return normalizePlan(row, trip); }).filter(Boolean);
+    else list = legacyTextPlans(stored.plans).concat(legacyDining(stored.dining));
+    return dedupePlans(list.map(function (p) { return normalizePlan(p, trip); }).filter(Boolean));
+  }
+  function sortedPlans() {
+    return (cfg.planItems || []).slice().sort(function (a, b) {
+      if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+      if (!!a.allDay !== !!b.allDay) return a.allDay ? -1 : 1;
+      return (a.time || "") < (b.time || "") ? -1 : (a.time || "") > (b.time || "") ? 1 : 0;
+    });
+  }
+  function planAt(p) {
+    if (!p || !/^\d{4}-\d{2}-\d{2}$/.test(p.date || "")) return null;
+    var bits = p.date.split("-");
+    var h = 0, min = 0;
+    if (!p.allDay && /^\d{2}:\d{2}$/.test(p.time || "")) {
+      h = +p.time.slice(0, 2);
+      min = +p.time.slice(3, 5);
+    }
+    var noon = Date.UTC(+bits[0], +bits[1] - 1, +bits[2], 12, 0);
+    var offset = ZONE.std + (isDST(noon) ? 1 : 0);
+    return Date.UTC(+bits[0], +bits[1] - 1, +bits[2], h, min) - offset * 3600000;
+  }
+  function planStillAhead(p) {
+    var at = planAt(p);
+    if (!at) return false;
+    if (p.allDay) return at + 24 * 3600000 > Date.now();
+    return at >= Date.now() - 20 * 60000;
+  }
+  function nextPlan(list) {
+    var best = null;
+    (list || sortedPlans()).forEach(function (p) {
+      if (!planStillAhead(p)) return;
+      if (!best || planAt(p) < planAt(best)) best = p;
+    });
+    return best;
+  }
+  function shortPlanDate(iso) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(iso || "")) return "";
+    var p = iso.split("-");
+    var dt = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]));
+    return DAYS[dt.getUTCDay()].slice(0, 3) + ", " + MONTHS[+p[1] - 1].slice(0, 3) + " " + (+p[2]);
+  }
+  function formatPlanTime(p) {
+    if (!p || p.allDay || !/^\d{2}:\d{2}$/.test(p.time || "")) return "All day";
+    var h = +p.time.slice(0, 2);
+    var ap = h >= 12 ? "PM" : "AM";
+    var h12 = h % 12 || 12;
+    return h12 + ":" + p.time.slice(3, 5) + " " + ap;
+  }
+  function planPlace(p) {
+    if (!p) return "";
+    if (PARKS[p.where]) return PARKS[p.where].name;
+    var resort = (resortList || []).filter(function (r) { return r.id === p.where; })[0];
+    if (resort) return resort.name.replace(/^Disney's /, "");
+    return p.where || "";
+  }
+  function planSummary(p) {
+    var meta = typeMeta(p.type);
+    var place = planPlace(p);
+    return shortPlanDate(p.date) + " · " + formatPlanTime(p) + " · " + meta.label + (place ? " · " + place : "") + (p.note ? " · " + p.note : "");
+  }
+  function planMatchesPark(p, key) {
+    if (!p || !PARKS[key]) return false;
+    if (p.type === "park" || p.type === "ll" || p.type === "food" || p.type === "other") return p.where === key || p.park === key;
+    if (p.type === "restaurant") return p.park === key;
+    return false;
+  }
+  function planMatchesResort(p, resort) {
+    if (!p || !resort) return false;
+    if (p.type === "resort" || p.type === "food" || p.type === "other") return p.where === resort.id || p.park === resort.id;
+    if (p.type === "restaurant") return p.park === resort.id || (resort.restaurants || []).indexOf(p.where) >= 0;
+    return false;
+  }
+  function renderHomePlans() {
+    var box = $("home-plans");
+    if (!box) return;
+    var items = sortedPlans();
+    var today = items.filter(function (p) { return p.date === todayStr(); });
+    var next = nextPlan(items);
+    box.textContent = "";
+    if (!next && !today.length) { box.hidden = true; return; }
+    box.hidden = false;
+    if (next) {
+      var line = document.createElement("div");
+      line.className = "home-next";
+      line.appendChild(document.createTextNode("Next: " + planSummary(next) + " "));
+      var sm = document.createElement("span");
+      sm.setAttribute("data-countdown", String(planAt(next) || ""));
+      sm.textContent = countdownLabel(planAt(next));
+      line.appendChild(sm);
+      box.appendChild(line);
+    }
+    if (today.length) {
+      var h = document.createElement("div");
+      h.className = "home-today-k";
+      h.textContent = "Today";
+      box.appendChild(h);
+      today.forEach(function (p) {
+        var row = document.createElement("div");
+        row.className = "home-today";
+        row.textContent = typeMeta(p.type).icon + " " + formatPlanTime(p) + " · " + (planPlace(p) || typeMeta(p.type).label) + (p.note ? " · " + p.note : "");
+        box.appendChild(row);
+      });
+    }
+  }
+  function renderTripPlans() {
+    var box = $("trip-plans");
+    if (!box) return;
+    box.textContent = "";
+    var items = sortedPlans();
+    if (!items.length) return;
+    var h = document.createElement("div");
+    h.className = "trip-h";
+    h.textContent = "Trip plans";
+    box.appendChild(h);
+    var last = "";
+    items.forEach(function (p) {
+      if (p.date !== last) {
+        last = p.date;
+        var day = document.createElement("div");
+        day.className = "trip-day";
+        day.textContent = shortPlanDate(p.date);
+        box.appendChild(day);
+      }
+      var row = document.createElement("div");
+      row.className = "trip-row";
+      row.textContent = typeMeta(p.type).icon + " " + formatPlanTime(p) + " · " + typeMeta(p.type).label + (planPlace(p) ? " · " + planPlace(p) : "") + (p.note ? " · " + p.note : "");
+      box.appendChild(row);
+    });
+  }
+  function paintParkPlans() {
+    var el = $("ours");
+    if (!el) return;
+    var list = sortedPlans().filter(function (p) { return planMatchesPark(p, keys[pi]); });
+    el.textContent = "";
+    if (!list.length) { el.hidden = true; return; }
+    el.hidden = false;
+    var next = nextPlan(list);
+    list.forEach(function (p) {
+      var row = document.createElement("div");
+      row.className = "plan-line" + (next && next.id === p.id ? " next" : "");
+      row.appendChild(document.createTextNode(typeMeta(p.type).icon + " " + shortPlanDate(p.date) + " · " + formatPlanTime(p) + " · " + (p.note || planPlace(p) || typeMeta(p.type).label)));
+      if (next && next.id === p.id) {
+        var sm = document.createElement("span");
+        sm.setAttribute("data-countdown", String(planAt(p) || ""));
+        sm.textContent = " " + countdownLabel(planAt(p));
+        row.appendChild(sm);
+      }
+      el.appendChild(row);
+    });
   }
   function placeMatches(place, key) {
     var raw = String(place || "").toLowerCase();
@@ -943,23 +1207,7 @@
     var h = Math.floor(min / 60), m = min % 60;
     return "in " + h + " hr" + (h === 1 ? "" : "s") + (m ? " " + m + " min" : "");
   }
-  function paintOurs(el, list) {
-    if (!el) return;
-    guard("reservations", function () {
-      var next = nextReservation(list);
-      el.textContent = "";
-      if (!list.length) { el.hidden = true; return; }
-      el.hidden = false;
-      el.classList.toggle("next", !!next);
-      var top = next || list[0];
-      el.appendChild(document.createTextNode("Our reservation: " + top.time + " · " + top.name));
-      if (next) {
-        var sm = document.createElement("small");
-        sm.textContent = " " + countdownLabel(next.at);
-        el.appendChild(sm);
-      }
-    });
-  }
+  function paintOurs() { paintParkPlans(); }
   function drawQr(el, text) {
     if (!el) return;
     el.innerHTML = "";
@@ -1029,7 +1277,7 @@
     $("mode-dine").setAttribute("aria-pressed", mode === "dining" ? "true" : "false");
     $("mode-spot").setAttribute("aria-pressed", mode === "spot" ? "true" : "false");
     $("mode-pick").hidden = mode !== "spot";
-    paintOurs($("ours"), ourReservations().filter(function (r) { return placeMatches(r.place, key); }));
+    paintParkPlans();
 
     if (mode === "spot") {
       grid.style.display = "none";
@@ -2197,6 +2445,285 @@
     updateShare();
   }
 
+  /* ---------- plan editor ---------- */
+  var planDraft = null;
+  function blankDraft() {
+    return { editingId: "", date: cfg.trip || todayStr(), hour: 9, minute: 0, ap: "AM", allDay: false, type: "park", group: 0, whereIndex: 0 };
+  }
+  function to24(hour, minute, ap) {
+    var h = hour % 12;
+    if (ap === "PM") h += 12;
+    return pad(h) + ":" + pad(minute);
+  }
+  function from24(time) {
+    var h = 9, m = 0, ap = "AM";
+    if (/^\d{2}:\d{2}$/.test(time || "")) {
+      h = +time.slice(0, 2);
+      m = +time.slice(3, 5);
+      ap = h >= 12 ? "PM" : "AM";
+      h = h % 12 || 12;
+      m = Math.round(m / 5) * 5;
+      if (m === 60) m = 55;
+    }
+    return { hour: h, minute: m, ap: ap };
+  }
+  function shiftISO(iso, days) {
+    var p = tripParts(/^\d{4}-\d{2}-\d{2}$/.test(iso || "") ? iso : todayStr());
+    var t = Date.UTC(p.y, p.m - 1, p.d) + days * 86400000;
+    var d = new Date(t);
+    var y = d.getUTCFullYear();
+    if (y < 2024) y = 2024;
+    if (y > 2040) y = 2040;
+    return y + "-" + pad(d.getUTCMonth() + 1) + "-" + pad(d.getUTCDate());
+  }
+  function restaurantGroups() {
+    var groups = [];
+    PARK_ORDER.forEach(function (k) {
+      var names = ((menus && menus.lists && menus.lists[k]) || []).map(function (x) { return x.n; });
+      groups.push({ id: k, kind: "park", label: PARKS[k].name, names: names });
+    });
+    (resortList || []).forEach(function (r) {
+      groups.push({ id: r.id, kind: "resort", label: r.name.replace(/^Disney's /, ""), names: (r.restaurants || []).slice() });
+    });
+    groups.push({ id: "", kind: "custom", label: "Not listed", names: [] });
+    return groups;
+  }
+  function whereChoices(type) {
+    if (type === "park" || type === "ll") return PARK_ORDER.map(function (k) { return { where: k, park: k, label: PARKS[k].name }; });
+    if (type === "resort") {
+      var rows = (resortList || []).map(function (r) { return { where: r.id, park: r.id, label: r.name.replace(/^Disney's /, "") }; });
+      return rows.length ? rows : [{ where: "", park: "", label: "Resorts are still loading" }];
+    }
+    var opts = [{ where: "", park: "", label: "No place" }];
+    PARK_ORDER.forEach(function (k) { opts.push({ where: k, park: k, label: PARKS[k].name }); });
+    (resortList || []).forEach(function (r) { opts.push({ where: r.id, park: r.id, label: r.name.replace(/^Disney's /, "") }); });
+    return opts;
+  }
+  function currentRestaurantChoice() {
+    var groups = restaurantGroups();
+    var g = groups[planDraft.group] || groups[0];
+    var names = g.names.concat(["Use the note"]);
+    var name = names[planDraft.whereIndex] || names[0];
+    if (!name || name === "Use the note") return { where: "", park: g.kind === "custom" ? "" : g.id, label: "Use the note", groupLabel: g.label };
+    return { where: name, park: g.id, label: name, groupLabel: g.label };
+  }
+  function currentWhereChoice() {
+    if (!planDraft) planDraft = blankDraft();
+    if (planDraft.type === "restaurant") return currentRestaurantChoice();
+    var list = whereChoices(planDraft.type);
+    var item = list[planDraft.whereIndex] || list[0];
+    return item;
+  }
+  function paintPlanEditor() {
+    if (!planDraft) planDraft = blankDraft();
+    var d = planDraft;
+    $("plan-editor-label").textContent = d.editingId ? "Edit plan" : "Add a plan";
+    $("plan-date").textContent = shortPlanDate(d.date);
+    $("plan-date-input").value = /^\d{4}-\d{2}-\d{2}$/.test(d.date) ? d.date : "";
+    $("plan-hour").textContent = String(d.hour);
+    $("plan-minute").textContent = ":" + pad(d.minute);
+    $("plan-ampm").textContent = d.ap;
+    $("plan-allday").setAttribute("aria-pressed", d.allDay ? "true" : "false");
+    $("plan-allday").textContent = d.allDay ? "All day on" : "All day";
+    ["plan-hour", "plan-minute", "plan-ampm"].forEach(function (id) {
+      $(id).classList.toggle("plan-time", true);
+      $(id).classList.toggle("is-off", !!d.allDay);
+    });
+    var types = $("plan-types");
+    types.textContent = "";
+    PLAN_TYPES.forEach(function (t) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "plan-pill";
+      b.tabIndex = 0;
+      b.setAttribute("data-plan-type", t.id);
+      b.setAttribute("aria-pressed", d.type === t.id ? "true" : "false");
+      b.style.borderColor = t.color;
+      b.style.color = d.type === t.id ? "#2b2100" : t.color;
+      b.style.background = d.type === t.id ? t.color : "transparent";
+      b.textContent = t.icon + " " + t.label;
+      b.addEventListener("click", function () {
+        planDraft.type = t.id;
+        planDraft.whereIndex = 0;
+        planDraft.group = 0;
+        paintPlanEditor();
+        var again = document.querySelector("[data-plan-type='" + t.id + "']");
+        if (again) again.focus();
+      });
+      types.appendChild(b);
+    });
+    var groupBtn = $("plan-where-group");
+    var whereBtn = $("plan-where");
+    if (d.type === "restaurant") {
+      var groups = restaurantGroups();
+      if (d.group >= groups.length) d.group = 0;
+      var g = groups[d.group];
+      var names = g.names.concat(["Use the note"]);
+      if (d.whereIndex >= names.length) d.whereIndex = 0;
+      groupBtn.hidden = false;
+      groupBtn.textContent = g.label;
+      whereBtn.textContent = names[d.whereIndex];
+    } else {
+      groupBtn.hidden = true;
+      var choices = whereChoices(d.type);
+      if (d.whereIndex >= choices.length) d.whereIndex = 0;
+      whereBtn.textContent = choices[d.whereIndex].label;
+    }
+    $("plan-add").textContent = d.editingId ? "Save plan" : "Add plan";
+    $("plan-cancel").hidden = !d.editingId;
+    var list = $("plan-list");
+    var focusId = document.activeElement && document.activeElement.getAttribute && (document.activeElement.getAttribute("data-plan-edit") || document.activeElement.getAttribute("data-plan-del"));
+    list.textContent = "";
+    var items = sortedPlans();
+    if (!items.length) {
+      var empty = document.createElement("p");
+      empty.id = "plan-empty";
+      empty.textContent = "No plans yet.";
+      list.appendChild(empty);
+    }
+    items.forEach(function (p) {
+      var row = document.createElement("div");
+      row.className = "plan-saved";
+      row.style.borderLeftColor = typeMeta(p.type).color;
+      var main = document.createElement("div");
+      main.className = "plan-main";
+      main.textContent = typeMeta(p.type).icon + " " + planSummary(p);
+      row.appendChild(main);
+      var edit = document.createElement("button");
+      edit.type = "button";
+      edit.tabIndex = 0;
+      edit.setAttribute("data-plan-edit", p.id);
+      edit.textContent = "Edit";
+      var del = document.createElement("button");
+      del.type = "button";
+      del.tabIndex = 0;
+      del.setAttribute("data-plan-del", p.id);
+      del.textContent = "Delete";
+      row.appendChild(edit);
+      row.appendChild(del);
+      list.appendChild(row);
+    });
+    if (focusId) {
+      var again = list.querySelector("[data-plan-edit='" + focusId + "'], [data-plan-del='" + focusId + "']");
+      if (again) again.focus();
+    }
+  }
+  function stepPlanControl(which, delta) {
+    if (!planDraft) planDraft = blankDraft();
+    if (which === "date") planDraft.date = shiftISO(planDraft.date, delta);
+    if (which === "hour") {
+      var h = planDraft.hour + delta;
+      if (h > 12) h = 1;
+      if (h < 1) h = 12;
+      planDraft.hour = h;
+    }
+    if (which === "minute") {
+      var m = planDraft.minute + delta * 5;
+      if (m > 55) m = 0;
+      if (m < 0) m = 55;
+      planDraft.minute = m;
+    }
+    if (which === "ampm") planDraft.ap = planDraft.ap === "AM" ? "PM" : "AM";
+    if (which === "group") {
+      var groups = restaurantGroups();
+      planDraft.group = (planDraft.group + delta + groups.length) % groups.length;
+      planDraft.whereIndex = 0;
+    }
+    if (which === "where") {
+      var count = planDraft.type === "restaurant"
+        ? ((restaurantGroups()[planDraft.group] || { names: [] }).names.concat(["Use the note"]).length)
+        : whereChoices(planDraft.type).length;
+      if (!count) count = 1;
+      planDraft.whereIndex = (planDraft.whereIndex + delta + count) % count;
+    }
+    paintPlanEditor();
+    var keep = { date: "plan-date", hour: "plan-hour", minute: "plan-minute", ampm: "plan-ampm", group: "plan-where-group", where: "plan-where" }[which];
+    if (keep && $(keep)) $(keep).focus();
+  }
+  function loadPlanIntoDraft(id) {
+    var p = (cfg.planItems || []).filter(function (item) { return item.id === id; })[0];
+    if (!p) return;
+    var clock = from24(p.time);
+    planDraft = {
+      editingId: p.id,
+      date: p.date || cfg.trip || todayStr(),
+      hour: clock.hour,
+      minute: clock.minute,
+      ap: clock.ap,
+      allDay: !!p.allDay,
+      type: p.type,
+      group: 0,
+      whereIndex: 0
+    };
+    if (p.type === "restaurant") {
+      var groups = restaurantGroups();
+      var found = false;
+      groups.forEach(function (g, gi) {
+        var ni = g.names.indexOf(p.where);
+        if (!found && ni >= 0 && (g.id === p.park || !p.park)) {
+          planDraft.group = gi;
+          planDraft.whereIndex = ni;
+          found = true;
+        }
+      });
+      if (!found) {
+        planDraft.group = groups.length - 1;
+        planDraft.whereIndex = 0;
+      }
+    } else {
+      var choices = whereChoices(p.type);
+      var idx = 0;
+      choices.forEach(function (c, i) { if (c.where === p.where) idx = i; });
+      planDraft.whereIndex = idx;
+    }
+    if ($("plan-note")) $("plan-note").value = p.note || "";
+    paintPlanEditor();
+    $("plan-date").focus();
+  }
+  function savePlanFromForm() {
+    if (!planDraft) planDraft = blankDraft();
+    var loc = currentWhereChoice();
+    var note = trimText($("plan-note").value, 80);
+    var plan = normalizePlan({
+      id: planDraft.editingId || ("p" + Date.now().toString(36)),
+      date: planDraft.date,
+      time: planDraft.allDay ? "" : to24(planDraft.hour, planDraft.minute, planDraft.ap),
+      allDay: planDraft.allDay,
+      type: planDraft.type,
+      where: loc.where,
+      park: loc.park,
+      note: note
+    }, planDraft.date);
+    if (!plan) return;
+    var next = (cfg.planItems || []).filter(function (item) { return item.id !== plan.id; });
+    next.push(plan);
+    cfg.planItems = next;
+    var keepDate = planDraft.date;
+    planDraft = blankDraft();
+    planDraft.date = keepDate;
+    if ($("plan-note")) $("plan-note").value = "";
+    savePlans();
+    if ($("plan-add")) $("plan-add").focus();
+  }
+  function deletePlan(id) {
+    cfg.planItems = (cfg.planItems || []).filter(function (item) { return item.id !== id; });
+    if (planDraft && planDraft.editingId === id) {
+      planDraft = blankDraft();
+      if ($("plan-note")) $("plan-note").value = "";
+    }
+    savePlans();
+    if ($("plan-add")) $("plan-add").focus();
+  }
+  function savePlans() {
+    patchStored({ planItems: cfg.planItems, plans: "", dining: "" });
+    updateShare();
+    renderHome();
+    renderCountdown();
+    if (screen === "parks") renderBoard(false);
+    if (screen === "resort") renderResort();
+    if (screen === "settings") paintPlanEditor();
+  }
+
   /* ---------- settings ---------- */
   function tripParts(iso) {
     var src = /^\d{4}-\d{2}-\d{2}$/.test(iso || "") ? iso : todayStr();
@@ -2242,9 +2769,7 @@
     if (rewriteName !== false && $("set-name")) {
       cfg.name = $("set-name").value.replace(/^\s+|\s+$/g, "").slice(0, 40);
     }
-    if ($("set-plans")) cfg.plans = $("set-plans").value.slice(0, 500);
-    if ($("set-dining")) cfg.dining = $("set-dining").value.slice(0, 800);
-    patchStored({ name: cfg.name, trip: cfg.trip, plans: cfg.plans, dining: cfg.dining });
+    patchStored({ name: cfg.name, trip: cfg.trip });
     renderChrome();
     renderHome();
     renderCountdown();
@@ -2274,10 +2799,10 @@
     if (cfg.vol !== 40) u.searchParams.set("vol", String(cfg.vol));
     else u.searchParams.delete("vol");
     u.searchParams.delete("demo");
-    if (cfg.plans) u.searchParams.set("plans", cfg.plans.split(/\n/).join("|"));
+    var packed = encodePlansParam(cfg.planItems || []);
+    if (packed) u.searchParams.set("plans", packed);
     else u.searchParams.delete("plans");
-    if (cfg.dining) u.searchParams.set("dining", cfg.dining.split(/\n/).join(";"));
-    else u.searchParams.delete("dining");
+    u.searchParams.delete("dining");
     if (cfg.ll) u.searchParams.set("ll", "1");
     else u.searchParams.delete("ll");
     // URLSearchParams encodes ', &, <, >, and quotes. Force the apostrophe
@@ -2303,8 +2828,8 @@
   function fillSettings() {
     $("set-name").value = cfg.name;
     $("set-trip").value = cfg.trip;
-    $("set-plans").value = cfg.plans || "";
-    $("set-dining").value = cfg.dining || "";
+    if (!planDraft) planDraft = blankDraft();
+    paintPlanEditor();
     paintTripParts();
     draftRotate = cfg.rotate;
     $("set-rot").textContent = String(draftRotate);
@@ -2373,8 +2898,6 @@
     if (trip && !/^\d{4}-\d{2}-\d{2}$/.test(trip)) trip = "";
     cfg.name = $("set-name").value.replace(/^\s+|\s+$/g, "").slice(0, 40);
     cfg.trip = trip;
-    cfg.plans = $("set-plans").value.slice(0, 500);
-    cfg.dining = $("set-dining").value.slice(0, 800);
     cfg.parks = parks;
     cfg.rotate = draftRotate;
     cfg.autoscroll = $("set-scroll").getAttribute("aria-pressed") === "true";
@@ -2385,7 +2908,7 @@
     if (pi >= keys.length) pi = 0;
     page = 0;
     var ok = patchStored({
-      name: cfg.name, trip: cfg.trip, plans: cfg.plans, dining: cfg.dining, parks: cfg.parks, rotate: cfg.rotate,
+      name: cfg.name, trip: cfg.trip, planItems: cfg.planItems, plans: "", dining: "", parks: cfg.parks, rotate: cfg.rotate,
       autoscroll: cfg.autoscroll, fwauto: cfg.fwauto, hidebar: cfg.hidebar,
       music: cfg.music, musicPref: cfg.musicPref, musicStation: cfg.musicStation, matchMusic: cfg.matchMusic,
       musicUrl: cfg.musicUrl, musicyt: cfg.musicyt, vol: cfg.vol, musicStarted: cfg.musicStarted,
@@ -2540,6 +3063,12 @@
     else if (k === 39 || k === 22) dir = "right";
     else if (k === 40 || k === 20) dir = "down";
     pokeHud();
+    if ((dir === "left" || dir === "right") && e.target && e.target.getAttribute && e.target.getAttribute("data-step")) {
+      e.preventDefault();
+      e.stopPropagation();
+      stepPlanControl(e.target.getAttribute("data-step"), dir === "right" ? 1 : -1);
+      return;
+    }
     if (isEditing(e.target)) {
       if (dir === "up" || dir === "down") {
         e.preventDefault();
@@ -2554,6 +3083,16 @@
       }
       if (k === 13 && e.target.tagName !== "TEXTAREA") {
         e.preventDefault();
+        if (e.target.id === "plan-note") { $("plan-add").focus(); return; }
+        if (e.target.id === "plan-date-input") {
+          if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) {
+            if (!planDraft) planDraft = blankDraft();
+            planDraft.date = e.target.value;
+            paintPlanEditor();
+          }
+          $("plan-date").focus();
+          return;
+        }
         if (e.target.id === "set-trip" && /^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) cfg.trip = e.target.value;
         commitIdentity(true);
         return;
@@ -2590,6 +3129,7 @@
       if (screen !== "home") showScreen("home");
       return;
     }
+    if (isEditing(e.target)) return;
     if (k === 85 || k === 179 || k === 126 || k === 127 || k === 86) {
       e.preventDefault();
       if (screen === "fireworks" && (k === 85 || k === 179)) { toggleSound(fw.player, $("fw-unmute")); return; }
@@ -2660,8 +3200,33 @@
         commitIdentity(false);
       }
     });
-    $("set-plans").addEventListener("change", function () { commitIdentity(false); });
-    $("set-dining").addEventListener("change", function () { commitIdentity(false); });
+    $("plan-date-input").addEventListener("change", function () {
+      if (/^\d{4}-\d{2}-\d{2}$/.test(this.value)) {
+        if (!planDraft) planDraft = blankDraft();
+        planDraft.date = this.value;
+        paintPlanEditor();
+      }
+    });
+    $("plan-allday").addEventListener("click", function () {
+      if (!planDraft) planDraft = blankDraft();
+      planDraft.allDay = !planDraft.allDay;
+      paintPlanEditor();
+      $("plan-allday").focus();
+    });
+    $("plan-add").addEventListener("click", savePlanFromForm);
+    $("plan-cancel").addEventListener("click", function () {
+      planDraft = blankDraft();
+      $("plan-note").value = "";
+      paintPlanEditor();
+      $("plan-date").focus();
+    });
+    $("plan-list").addEventListener("click", function (ev) {
+      var edit = ev.target && ev.target.getAttribute && ev.target.getAttribute("data-plan-edit");
+      var del = ev.target && ev.target.getAttribute && ev.target.getAttribute("data-plan-del");
+      if (edit) loadPlanIntoDraft(edit);
+      if (del) deletePlan(del);
+    });
+    loadMenus().then(function () { if (screen === "settings") paintPlanEditor(); });
     $("mode-ll").addEventListener("click", function () { mode = "ll"; page = 0; renderBoard(true); });
     $("mode-dine").addEventListener("click", function () { mode = "dining"; renderBoard(false); });
     $("trip-m-minus").addEventListener("click", function () { shiftTrip("m", -1); });
@@ -2781,20 +3346,12 @@
       if (screen === "countdown") renderCountdown();
       if (screen === "parks") {
         renderHours(keys[pi]);
-        paintOurs($("ours"), ourReservations().filter(function (r) { return placeMatches(r.place, keys[pi]); }));
+        paintParkPlans();
       }
-      if (screen === "resort") {
-        var rr = currentResort();
-        var box = $("resort-res");
-        if (rr && box && box.querySelector(".next")) {
-          var mine = ourReservations().filter(function (item) { return resortMatches(item.place, rr); });
-          var up = nextReservation(mine);
-          if (up) {
-            var el = box.querySelector(".next");
-            if (el) el.textContent = up.time + " · " + up.name + " · " + countdownLabel(up.at);
-          }
-        }
-      }
+      document.querySelectorAll("[data-countdown]").forEach(function (el) {
+        var at = +el.getAttribute("data-countdown");
+        if (at) el.textContent = (el.parentNode && el.parentNode.classList && el.parentNode.classList.contains("home-next") ? "" : " ") + countdownLabel(at);
+      });
     }, 1000);
     setInterval(function () {
       if (rotationPaused()) { slideStart += 250; }

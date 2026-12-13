@@ -32,8 +32,9 @@ Opening the ride list adds a history entry. The TV’s Back button closes it wit
 - **Parks** — the ride board, plus **Lightning Lane** and **Dining**. Left and right on the park pills change parks. Switching parks plays a sliding-doors wipe (white panels, red stripe) and a short synthesized chime. `fx=0` turns both off. **Spotlight** replaces the board with one large ticket and a split-flap wait. **Pick a ride** opens a translucent list of pills. `ll=1` adds the Lightning Lane board to the automatic rotation.
 - **Fireworks** — YouTube’s IFrame Player for a Magic Kingdom fireworks stream. The player is at least 760×428 (1280×720 in single view). The LIVE badge, the channel name, and the buttons sit outside the iframe, never on top of it. Playback starts muted. OK on the focused **Unmute** button turns sound on. **Side by side** adds a second tile. You can open this screen any time, not only at showtime.
 - **Countdown** — night sky and a large `N Days!`. With no family name it says `Your Vacation Begins In...`. With a name it says `Vacation for The Bonners begins in...`, using the name exactly as it was typed.
-- **Resort** — pick a Walt Disney World hotel. The list is typical recurring activities (movie under the stars, campfire, pool, marina), not today’s official calendar. It also shows tonight’s fireworks, how that resort reaches the parks, and today’s hours for those parks from ThemeParks.wiki. Family plans typed in Settings show above the typical list.
-- **Settings** — family name, trip date (a date field plus month/day/year steppers), parks, seconds per page, autoscroll, fireworks auto-switch, menu-bar auto-hide, park music, and family plans. **Save** writes them to `localStorage`. Focusing the name field and pressing OK opens the TV keyboard. Up and Down leave the field. Done or Enter saves the name and date immediately and updates the welcome line and countdown. **Share this setup** shows the full URL and a QR code.
+- **Resort** — pick a Walt Disney World hotel. The list is typical recurring activities (movie under the stars, campfire, pool, marina), not today’s official calendar. It also shows tonight’s fireworks, how that resort reaches the parks, and today’s hours for those parks from ThemeParks.wiki. Plans for that resort show above the typical list.
+- **Countdown** — the trip countdown, plus **Trip plans** grouped by day.
+- **Settings** — family name, trip date (a date field plus month/day/year steppers), parks, seconds per page, autoscroll, fireworks auto-switch, menu-bar auto-hide, park music, and a plan editor. **Save** writes them to `localStorage`. Focusing the name or plan note and pressing OK opens the TV keyboard. Up and Down leave a text field. Done or Enter saves the name and date, or leaves the note and moves to **Add plan**. Left and Right change a plan’s date, time, and place. **Share this setup** shows the full URL and a QR code.
 
 A `name=` or `trip=` link overrides whatever was saved on that TV, then the new values are stored locally so the next visit without the parameters keeps them.
 
@@ -131,7 +132,7 @@ On park Dining and on the resort restaurant list, the My Disney Experience QR si
 
 ThemeParks.wiki’s Walt Disney World destination lists parks, attractions, shows, and restaurants. It does not publish hotel recreation calendars. `https://disneyworld.disney.go.com` recreation and resort endpoints either reject a browser origin, require authorization, or are not a public JSON calendar. This page does not scrape those sites and has no backend.
 
-The resort screen therefore uses `data/resorts.json`: a name, how you get to the parks, typical recurring activities, and that hotel’s restaurants. The on-screen line says to check My Disney Experience for today’s times. Live pieces are tonight’s fireworks and park hours from ThemeParks.wiki. Edit the JSON to change the typical list or the restaurants. `resort=` picks the hotel. Family plans are one per line in Settings, or `plans=` with `|` between items.
+The resort screen therefore uses `data/resorts.json`: a name, how you get to the parks, typical recurring activities, and that hotel’s restaurants. The on-screen line says to check My Disney Experience for today’s times. Live pieces are tonight’s fireworks and park hours from ThemeParks.wiki. Edit the JSON to change the typical list or the restaurants. `resort=` picks the hotel. Resort Day, restaurant, and other plans for that hotel show on this screen.
 
 ## Lightning Lane
 
@@ -154,7 +155,9 @@ No public feed exposes reservation slot times. ThemeParks.wiki restaurant entiti
 
 So the Dining view lists that park’s restaurants from the ThemeParks.wiki children list (table service and quick service together; the API does not label which is which) and shows live open/closed when the live feed has it. A QR code points at Disney’s public dining page for that park. Each resort’s restaurants are a curated list in `data/resorts.json`, with a QR code to [disneyworld.disney.go.com/dining](https://disneyworld.disney.go.com/dining/). The screen says: **Live reservation availability isn't public. Scan to check times in My Disney Experience.**
 
-**Our Reservations** is a list you type, one per line: `Time | Restaurant | Park or resort`. Settings saves it, and `dining=` does the same with `;` between entries. Matching lines show on that park’s Dining view and on that resort, with the next upcoming one highlighted and a countdown. The share link includes `dining`.
+**Plans** are added in Settings with the remote: date (Left and Right change the day; a date field is there too), time in 5-minute steps with AM/PM or All day, a type (Park Day, Restaurant, Resort Day, Food Plan, Lightning Lane, or Other), an optional place, and a one-line note. Saved plans are a list with Edit and Delete. They are stored as JSON in `localStorage`. Home shows the next plan, with a countdown, and today’s plans. A park screen shows Park Day, Restaurant, and Lightning Lane rows for that park. A resort screen shows that hotel’s plans. The countdown screen lists every plan by day.
+
+The share link puts the list in `plans` as base64url JSON. Older links still load: `plans` with `|` between lines becomes Other plans, and `dining` entries `Time | Restaurant | Park or resort` separated by `;` become Restaurant plans.
 
 ## URL parameters
 
@@ -165,8 +168,8 @@ Saved settings include the family name, trip date, resort, plans, park list, rot
 | `name` or `family` | empty | Welcome line. Countdown says `Vacation for {name} begins in...`. Empty uses `Your Vacation Begins In...` |
 | `trip` | empty | `YYYY-MM-DD` trip date |
 | `resort` | `contemporary` | Resort screen hotel. Ids are in `data/resorts.json` |
-| `plans` | empty | Family plans, separated by `\|` |
-| `dining` | empty | Reservations, separated by `;`. Each entry is `Time \| Restaurant \| Park or resort` |
+| `plans` | empty | Trip plans. New links use base64url JSON. Older links can still use `\|` between lines |
+| `dining` | empty | Older reservation list, separated by `;`. Each entry is `Time \| Restaurant \| Park or resort`. New links fold these into `plans` |
 | `ll` | `0` | `1` rotates the Lightning Lane board in with the wait times |
 | `hidebar` | `0` | `1` auto-hides the menu bar after 10 seconds |
 | `music` | `off` | `radio`, `youtube`, or `off` |
