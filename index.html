@@ -101,8 +101,17 @@
   </section>
 
   <section id="screen-resort" class="screen" aria-label="Resort">
-    <h2 class="screen-title">Today at the resort</h2>
-    <div id="resort-cards"></div>
+    <div id="resort-picker"></div>
+    <div id="resort-body">
+      <div id="resort-kicker"></div>
+      <h2 id="resort-title" class="screen-title">Resort</h2>
+      <p id="resort-disclaimer">Typical activities, check the My Disney Experience app for today's times.</p>
+      <div id="resort-live"></div>
+      <h3 class="resort-h">Your plans</h3>
+      <ul id="resort-plans"></ul>
+      <h3 class="resort-h">Typical activities</h3>
+      <ul id="resort-acts"></ul>
+    </div>
   </section>
 
   <section id="screen-settings" class="screen" aria-label="Settings">
@@ -110,11 +119,22 @@
       <h2 class="screen-title">Settings</h2>
       <div class="field">
         <label for="set-name">Family name</label>
-        <input id="set-name" tabindex="0" maxlength="40" autocomplete="off" placeholder="The Bonners">
+        <input id="set-name" type="text" tabindex="0" maxlength="40" autocomplete="name" enterkeyhint="done" inputmode="text" placeholder="The Bonners">
       </div>
       <div class="field">
         <label for="set-trip">Trip date</label>
-        <input id="set-trip" tabindex="0" type="date">
+        <input id="set-trip" tabindex="0" type="date" enterkeyhint="done">
+        <div class="stepper date-step">
+          <button type="button" id="trip-m-minus" tabindex="0" aria-label="Previous month">−</button>
+          <span id="trip-m"></span>
+          <button type="button" id="trip-m-plus" tabindex="0" aria-label="Next month">+</button>
+          <button type="button" id="trip-d-minus" tabindex="0" aria-label="Previous day">−</button>
+          <span id="trip-d"></span>
+          <button type="button" id="trip-d-plus" tabindex="0" aria-label="Next day">+</button>
+          <button type="button" id="trip-y-minus" tabindex="0" aria-label="Previous year">−</button>
+          <span id="trip-y"></span>
+          <button type="button" id="trip-y-plus" tabindex="0" aria-label="Next year">+</button>
+        </div>
       </div>
       <div class="field">
         <span class="lbl">Parks in the rotation</span>
@@ -128,15 +148,35 @@
           <button type="button" id="set-rot-plus" tabindex="0" aria-label="More seconds">+</button>
         </div>
       </div>
+      <div class="field">
+        <label for="set-plans">Family plans, one per line</label>
+        <textarea id="set-plans" tabindex="0" rows="3" maxlength="500" placeholder="Dinner at 'Ohana 6:30"></textarea>
+      </div>
       <div class="field inline">
         <button type="button" id="set-scroll" tabindex="0" aria-pressed="true">Autoscroll</button>
         <button type="button" id="set-fwauto" tabindex="0" aria-pressed="true">Fireworks auto-switch</button>
+        <button type="button" id="set-hidebar" tabindex="0" aria-pressed="false">Hide menu bar</button>
+      </div>
+      <div class="field">
+        <span class="lbl">Park music</span>
+        <div class="toggle-row" id="set-music">
+          <button type="button" data-music="off" tabindex="0">Off</button>
+          <button type="button" data-music="radio" tabindex="0">Radio</button>
+          <button type="button" data-music="youtube" tabindex="0">YouTube</button>
+        </div>
+        <div class="toggle-row" id="set-stations"></div>
+        <p class="fine" id="music-fine">Radio plays Sorcerer Radio’s public park-music streams. YouTube needs a video or playlist id. Music stays off until you press OK.</p>
       </div>
       <div class="field inline">
         <button type="button" id="set-save" tabindex="0">Save</button>
         <span id="set-msg"></span>
       </div>
-      <p class="fine">URL parameters override saved settings the next time this page loads. Put the family name, trip date, and parks in the signage app’s web address so nobody has to type with the remote.</p>
+      <div class="field">
+        <span class="lbl">Share this setup</span>
+        <p id="share-url" class="share-url"></p>
+        <div id="share-qr"></div>
+      </div>
+      <p class="fine">A link with <span class="mono">name</span> and <span class="mono">trip</span> overrides this TV, then is saved here. Up and Down leave a text field. OK opens the on-screen keyboard. Done or Enter saves the name and date.</p>
     </div>
   </section>
 
@@ -158,6 +198,12 @@
   </div>
 
   <p id="hint">TV Bro: long-press OK and turn on Direct Navigation so the arrow keys reach this page.</p>
+  <p id="music-hint" hidden>Press OK to start music</p>
+  <div id="now-playing" hidden></div>
+  <div id="music-yt" hidden>
+    <div id="music-slot"></div>
+  </div>
+  <audio id="park-audio" preload="none"></audio>
 
   <nav id="bar" aria-label="Sections">
     <button type="button" id="nav-settings" data-screen="settings" tabindex="0" aria-label="Settings">
@@ -168,10 +214,14 @@
     <button type="button" id="nav-fireworks" data-screen="fireworks" tabindex="0">Fireworks</button>
     <button type="button" id="nav-countdown" data-screen="countdown" tabindex="0">Countdown</button>
     <button type="button" id="nav-resort" data-screen="resort" tabindex="0">Resort</button>
+    <button type="button" id="nav-music" tabindex="0" aria-pressed="false">Music</button>
+    <button type="button" id="vol-down" tabindex="0" aria-label="Volume down">−</button>
+    <button type="button" id="vol-up" tabindex="0" aria-label="Volume up">+</button>
   </nav>
 
   <footer id="credit">Wait times powered by <a href="https://themeparks.wiki" tabindex="-1">ThemeParks.wiki</a> · Unofficial fan-made display, not affiliated with Disney</footer>
 </div>
+<script src="js/qrcode.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

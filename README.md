@@ -20,7 +20,7 @@ The bottom bar is Home, Parks, Fireworks, Countdown, Resort, and a gear for Sett
 
 Arrow key codes 37–40 are handled, plus Android DPAD codes 19–22. OK is 13 and 23. Back is also key codes 8, 27, and 4 (the TV back key). Backspace still deletes text while a text field is focused. Media play/pause toggles board rotation (and mute on the Fireworks screen). Media next/previous move the wait-time pages.
 
-The bar hides after about 10 seconds without a key and comes back on the next key. Park rotation pauses while the bar or a popup is open.
+The bar stays on screen. Auto-hide is off unless you set `hidebar=1` or turn on **Hide menu bar** in Settings. While that option is on, the bar hides after about 10 seconds and comes back on the next key, and park rotation pauses until it hides. A popup (the ride list or the pre-show banner) always pauses rotation.
 
 TV Bro only forwards arrows in **Direct Navigation** mode. Long-press OK and turn that on. A one-line reminder sits above the bar.
 
@@ -31,9 +31,11 @@ Opening the ride list adds a history entry. The TV’s Back button closes it wit
 - **Home** — welcome line, clock, date, tonight’s fireworks, and a card per park.
 - **Parks** — the ride board. Left and right on the park pills change parks. Switching parks plays a sliding-doors wipe (white panels, red stripe) and a short synthesized chime. `fx=0` turns both off. **Spotlight** replaces the board with one large ticket and a split-flap wait. **Pick a ride** opens a translucent list of pills.
 - **Fireworks** — YouTube’s IFrame Player for a Magic Kingdom fireworks stream. The player is at least 760×428 (1280×720 in single view). The LIVE badge, the channel name, and the buttons sit outside the iframe, never on top of it. Playback starts muted. OK on the focused **Unmute** button turns sound on. **Side by side** adds a second tile. You can open this screen any time, not only at showtime.
-- **Countdown** — night sky and `<Name> Vacation Begins In...` with a large `N Days!`. The date is the trip date from settings or `trip=`.
-- **Resort** — today’s hours and posted events.
-- **Settings** — family name, trip date, parks in the rotation, seconds per page, autoscroll, and fireworks auto-switch. **Save** writes them to `localStorage` on that TV. A URL parameter still wins the next time the page loads, so the signage app can preset everything and nobody has to type with the remote.
+- **Countdown** — night sky and a large `N Days!`. With no family name it says `Your Vacation Begins In...`. With a name it says `Vacation for The Bonners begins in...`, using the name exactly as it was typed.
+- **Resort** — pick a Walt Disney World hotel. The list is typical recurring activities (movie under the stars, campfire, pool, marina), not today’s official calendar. It also shows tonight’s fireworks, how that resort reaches the parks, and today’s hours for those parks from ThemeParks.wiki. Family plans typed in Settings show above the typical list.
+- **Settings** — family name, trip date (a date field plus month/day/year steppers), parks, seconds per page, autoscroll, fireworks auto-switch, menu-bar auto-hide, park music, and family plans. **Save** writes them to `localStorage`. Focusing the name field and pressing OK opens the TV keyboard. Up and Down leave the field. Done or Enter saves the name and date immediately and updates the welcome line and countdown. **Share this setup** shows the full URL and a QR code.
+
+A `name=` or `trip=` link overrides whatever was saved on that TV, then the new values are stored locally so the next visit without the parameters keeps them.
 
 ## Fireworks schedule
 
@@ -73,14 +75,49 @@ To change the list, edit the `CHANNELS` array at the top of `js/app.js`, or pass
 
 `yt=VIDEOID` forces one video and does not walk the channel list.
 
+## Park music
+
+Music is off until someone presses **Music** (or OK on that button). Browsers block autoplay with sound, so the first start has to be a remote press. After that the choice is remembered. If the next visit cannot start audio on its own, the screen says **Press OK to start music**.
+
+The Music button turns the last choice back on (radio or YouTube). **−** and **+** change the volume. Fireworks pauses the music so it does not play over the stream, and the music resumes when you leave that screen.
+
+Radio uses Sorcerer Radio’s public HTTPS streams. Nothing is downloaded into this repo. The default station is **Loop’d** (Disney park area music):
+
+`https://playerservices.streamtheworld.com/api/livestream-redirect/SP_R4852369_SC`
+
+Checked from this environment on 2026-12-13: that URL redirects to `https://*.live.streamtheworld.com` and returns `audio/mpeg` (MP3). The now-playing feed `https://np.tritondigital.com/public/nowplaying?mountName=SP_R4852369` allows cross-origin reads, so the chip can show the track title (for example a park loop name). These alternates use the same kind of HTTPS redirect and also returned MP3:
+
+| Station | What it is | Stream |
+| --- | --- | --- |
+| Loop'd | Park area music | `https://playerservices.streamtheworld.com/api/livestream-redirect/SP_R4852369_SC` |
+| Atmospheres | Park atmosphere beds | `https://playerservices.streamtheworld.com/api/livestream-redirect/SP_R3956612_SC` |
+| Sorcerer Radio | Their main Disney music channel | `https://samcloud.spacial.com/api/listen?sid=67046&m=sc&rid=155533&t=ssl` |
+
+Those addresses are the ones published by Sorcerer Radio’s own player at [srsounds.com](https://srsounds.com/wp/). Rope Drop, Seasons, Spa Day, and Mocha are further channels on that same player if you want a custom `musicurl`.
+
+YouTube music is a visible 220×220 player (above the 200×200 minimum). It is not a hidden audio element. Set `musicyt` to a video id or a playlist id that starts with `PL`.
+
+## Resort activities
+
+ThemeParks.wiki’s Walt Disney World destination lists parks, attractions, shows, and restaurants. It does not publish hotel recreation calendars. `https://disneyworld.disney.go.com` recreation and resort endpoints either reject a browser origin, require authorization, or are not a public JSON calendar. This page does not scrape those sites and has no backend.
+
+The resort screen therefore uses `data/resorts.json`: a name, how you get to the parks, and typical recurring activities. The on-screen line says to check My Disney Experience for today’s times. Live pieces are tonight’s fireworks and park hours from ThemeParks.wiki. Edit the JSON to change the typical list. `resort=` picks the hotel. Family plans are one per line in Settings, or `plans=` with `|` between items.
+
 ## URL parameters
 
-Saved settings are the family name, trip date, park list, rotate seconds, autoscroll, and fireworks auto-switch. Anything below can be set from the URL. If the same value is both saved and in the URL, the URL wins on each load.
+Saved settings include the family name, trip date, resort, plans, park list, rotate seconds, autoscroll, fireworks auto-switch, menu-bar auto-hide, and music. A URL parameter overrides the saved value and is then written to `localStorage`, so the TV keeps it. `demo` is not saved.
 
 | Param | Default | Meaning |
 | --- | --- | --- |
-| `name` or `family` | empty | Welcome line and countdown name |
+| `name` or `family` | empty | Welcome line. Countdown says `Vacation for {name} begins in...`. Empty uses `Your Vacation Begins In...` |
 | `trip` | empty | `YYYY-MM-DD` trip date |
+| `resort` | `contemporary` | Resort screen hotel. Ids are in `data/resorts.json` |
+| `plans` | empty | Family plans, separated by `\|` |
+| `hidebar` | `0` | `1` auto-hides the menu bar after 10 seconds |
+| `music` | `off` | `radio`, `youtube`, or `off` |
+| `musicurl` | Loop'd stream | Custom HTTPS radio URL |
+| `musicyt` | empty | YouTube video id or playlist id (`PL…`) for park music |
+| `vol` | `40` | Music volume, 0–100 |
 | `parks` | `mk,epcot,hs,ak` | Parks to rotate, in order. Aliases: `magic`, `hollywood`, `dhs`, `animal`, `dak` |
 | `rotate` | `25` | Seconds per board page (10–300). With more than one page, each page gets a share of this |
 | `autoscroll` or `scroll` | `1` | `0` stops the board advancing on its own |
@@ -111,7 +148,9 @@ https://ntbonner.github.io/Disney-Wait-Screens/?name=The%20Bonners&trip=2026-12-
 
 - `index.html` — page structure
 - `css/app.css` — layout, at a 1920×1080 stage scaled to the TV
-- `js/app.js` — data, screens, remote focus, fireworks player
+- `js/app.js` — data, screens, remote focus, fireworks player, music
+- `js/qrcode.js` — MIT-licensed QR generator (Kazuhiko Arase) for the share code
+- `data/resorts.json` — typical resort activities, editable
 - `.nojekyll` — so GitHub Pages serves the files as they are
 
 The board reloads once a day around 4:00 in the sign’s time zone to clear a player that has been up all night.
